@@ -8,6 +8,8 @@
             [oph.ehoks.db.dynamodb :as ddb]
             [oph.ehoks.external.viestinvalityspalvelu :as vvp]
             [oph.ehoks.external.arvo :as arvo]
+            [oph.ehoks.external.elisa :as elisa]
+            [oph.ehoks.external.organisaatio :as organisaatio]
             [oph.ehoks.opiskeluoikeus.suoritus :as suoritus]
             [oph.ehoks.palaute :as palaute]
             [oph.ehoks.palaute.handling :as handling]
@@ -51,6 +53,13 @@
   [status]
   (:vastattu status))
 
+(declare palauteviesti-tila sms-kyselytyypit)
+
+(def yhteystietokentta
+  "Mistä HOKSin kentästä kunkin viestityypin vastaanottaja löytyy."
+  {:email :sahkoposti
+   :sms :puhelinnumero})
+
 ;; this should be put into handlers if the logic is different for tep
 (defn check-palaute-for-sending
   "Kertoo mihin tilaan palaute ja sen viesti menee tilanteen perusteella.
@@ -59,40 +68,61 @@
   palautteen uusi tila (nil = ei muutu),
   kenttä jonka perusteella päätös tehty,
   päätöksen syy -tagi."
-  [{:keys [hoks existing-palaute existing-ddb-herate arvo-status]}]
-  (cond
-    (and existing-ddb-herate (seq @existing-ddb-herate))
-    [nil :heratepalvelussa :heratepvm :heratepalvelun-vastuulla]
+  [{:keys [hoks existing-palaute existing-ddb-herate arvo-status] :as ctx}
+   viestityyppi]
+  (let [sms? (= :sms viestityyppi)
+        kentta (yhteystietokentta viestityyppi)]
+    (cond
+      (and sms? (not (palaute/ehoks-sends-sms?)))
+      [nil nil kentta :ei-ehoksin-vastuulla]
 
-    (empty? (:sahkoposti hoks))
-    [:lahetys-epaonnistunut nil :sahkoposti :ei-ole]
+      (and sms? (not (contains? sms-kyselytyypit
+                                (:kyselytyyppi existing-palaute))))
+      [nil nil :kyselytyyppi :ei-tekstiviestia]
 
-    (empty? (:kyselylinkki existing-palaute))
-    [nil :odottaa-kasittelya :kyselylinkki :ei-ole]
+      ;; eHOKS writes the palaute to Herätepalvelu only after it has
+      ;; handled some message for it, so a Herätepalvelu record means
+      ;; Herätepalvelu's responsibility only if there are no messages yet
+      (and existing-ddb-herate (seq @existing-ddb-herate)
+           (not-any? #(palauteviesti-tila ctx %) [:email :sms]))
+      [nil :heratepalvelussa :heratepvm :heratepalvelun-vastuulla]
 
-    (not (dateutil/palaute-lahetysaika? (dateutil/now-with-time)))
-    [nil nil :heratepvm :kasittely-odottaa-toimistoaikaa]
+      (some? (palauteviesti-tila ctx viestityyppi))
+      [nil nil kentta :jo-kasitelty]
 
-    (and arvo-status (empty? @arvo-status))
-    [nil nil :kyselylinkki :ei-loydy]
+      (empty? (get hoks kentta))
+      [:lahetys-epaonnistunut nil kentta :ei-ole]
 
-    (and arvo-status (vastausaika-loppunut? @arvo-status))
-    [nil :vastausaika-loppunut :voimassa-loppupvm :arvo-paivitys]
+      (and sms? (not (elisa/valid-finnish-number? (get hoks kentta))))
+      [:lahetys-epaonnistunut nil kentta :virheellinen]
 
-    (and arvo-status (vastattu? @arvo-status))
-    [nil :vastattu :heratepvm :arvo-paivitys]
+      (empty? (:kyselylinkki existing-palaute))
+      [nil :odottaa-kasittelya :kyselylinkki :ei-ole]
 
-    :else
-    [:odottaa-lahetysta nil :voimassa-alkupvm :viesti-lahetys]))
+      (not (dateutil/palaute-lahetysaika? (dateutil/now-with-time)))
+      [nil nil :heratepvm :kasittely-odottaa-toimistoaikaa]
+
+      (and arvo-status (empty? @arvo-status))
+      [nil nil :kyselylinkki :ei-loydy]
+
+      (and arvo-status (vastausaika-loppunut? @arvo-status))
+      [nil :vastausaika-loppunut :voimassa-loppupvm :arvo-paivitys]
+
+      (and arvo-status (vastattu? @arvo-status))
+      [nil :vastattu :heratepvm :arvo-paivitys]
+
+      :else
+      [:odottaa-lahetysta nil :voimassa-alkupvm :viesti-lahetys])))
 
 (defn record-palauteviesti!
   "Record in DB the palauteviesti that was (not) sent."
-  [{:keys [existing-palaute hoks tx]} msg-state msg-id]
-  (log/info "Recording message for palaute" (:id existing-palaute)
-            "with state" msg-state "and identifier" msg-id)
+  [{:keys [existing-palaute tx]} viestityyppi vastaanottaja msg-state msg-id]
+  (log/info "Recording" viestityyppi "message for palaute"
+            (:id existing-palaute) "with state" msg-state
+            "and identifier" msg-id)
   (insert! tx {:palaute-id (:id existing-palaute)
-               :vastaanottaja (str (:sahkoposti hoks))
-               :viestityyppi "email"
+               :vastaanottaja (str vastaanottaja)
+               :viestityyppi (name viestityyppi)
                :tila (utils/to-underscore-str msg-state)
                :ulkoinen-tunniste msg-id}))
 
@@ -121,30 +151,49 @@
       (opiskelija/build-amisherate-record-for-heratepalvelu)
       (ddb/sync-amis-herate! :after-viestinvalityspalvelu-status)))
 
+(declare send-palaute-initial-sms! record-viesti-result!)
+
+(defn send-palaute-initial-message!
+  "Lähettää annetun viestityypin kutsuviestin.  Palauttaa viestin tilan
+  (:tila) sekä mahdollisesti vastaanottajan (:vastaanottaja) ja ulkoisen
+  tunnisteen (:ulkoinen-tunniste)."
+  [ctx viestityyppi]
+  (case viestityyppi
+    :email {:tila :odottaa-lahetysta
+            :ulkoinen-tunniste (send-palaute-initial-email! ctx)}
+    :sms (send-palaute-initial-sms! ctx)))
+
 (defn palaute-check-send-and-save!
-  "Tekee kaikki palautekutsun lähetyksen vaiheet"
-  [{:keys [existing-palaute hoks] :as ctx} _] ; no handlers used yet
-  (let [[msg-state state field reason] (check-palaute-for-sending ctx)
+  "Tekee kaikki palautekutsun lähetyksen vaiheet annetulle viestityypille
+  (:email tai :sms).  Palauttaa viestin ulkoisen tunnisteen tai,
+  jos sitä ei ole, viestin tilan."
+  [{:keys [existing-palaute hoks] :as ctx} _ viestityyppi] ; no handlers yet
+  (let [[msg-state state field reason]
+        (check-palaute-for-sending ctx viestityyppi)
         reporting-msg-state (or msg-state :ei-laheteta)
         additional-info {field (str (get existing-palaute field))
-                         :msg-state reporting-msg-state}]
-    (log/info "Message state for palaute" (:id existing-palaute)
-              "of HOKS" (:id hoks) "is" reporting-msg-state
-              "and state for palaute is" (or state "unchanged")
-              "because of" reason "in" field)
+                         :msg-state reporting-msg-state
+                         :viestityyppi viestityyppi}
+        vastaanottaja (get hoks (yhteystietokentta viestityyppi))]
+    (log/info "State of" viestityyppi "message for palaute"
+              (:id existing-palaute) "of HOKS" (:id hoks) "is"
+              reporting-msg-state "and state for palaute is"
+              (or state "unchanged") "because of" reason "in" field)
     ;; do DB stuff first because it's easier to cancel (exceptions will
     ;; roll back the transaction)
     (palaute/update-tila!
       ctx (or state (:tila existing-palaute)) reason additional-info)
     (when msg-state
       (try
-        (let [msg-id (when (= msg-state :odottaa-lahetysta)
-                       (send-palaute-initial-email! ctx))]
-          (record-palauteviesti! ctx msg-state msg-id)
-          ;; temporary hack to sync failed messages to Heratepalvelu
-          (when (= msg-state :lahetys-epaonnistunut)
-            (sync-to-heratepalvelu! ctx))
-          msg-id)
+        (let [{:keys [tila ulkoinen-tunniste] :as sent}
+              (if (= msg-state :odottaa-lahetysta)
+                (send-palaute-initial-message! ctx viestityyppi)
+                {:tila msg-state})]
+          (record-palauteviesti!
+            ctx viestityyppi (or (:vastaanottaja sent) vastaanottaja)
+            tila ulkoinen-tunniste)
+          (record-viesti-result! ctx viestityyppi tila)
+          (or ulkoinen-tunniste tila))
         (catch ExceptionInfo e
           ;; Most typical reason is that sending failed for some reason
           ;; (and no message has been queued).  This means that there is
@@ -152,13 +201,14 @@
           ;; permanent failure because 400 results are pretty certain to
           ;; persist even if we retry.
           (if (= 400 (:status (ex-data e)))
-            (do (record-palauteviesti! ctx :lahetys-epaonnistunut nil)
+            (do (record-palauteviesti!
+                  ctx viestityyppi vastaanottaja :lahetys-epaonnistunut nil)
                 (pt/build-and-insert! ctx ::viestin-lahetys-epaonnistui
                                       {:errormsg (ex-message e)
-                                       :body     (:body (ex-data e))})
-                ;; temporary hack to sync failed messages to Heratepalvelu
-                (sync-to-heratepalvelu! ctx)
-                nil)  ; no msg-id created
+                                       :body     (:body (ex-data e))
+                                       :viestityyppi viestityyppi})
+                (record-viesti-result! ctx viestityyppi :lahetys-epaonnistunut)
+                :lahetys-epaonnistunut)
             (throw (ex-info "Viestin lähetyksessä tapahtui virhe"
                             {:type ::viestin-lahetys-epaonnistui :ctx ctx}
                             e))))))))
@@ -169,26 +219,73 @@
   (log/info "Processing email survey invitation for" (:kyselytyyppi palaute)
             "palaute" (:id palaute))
   (handling/call-with-context-and-error-handling
-    :lahetys palaute-check-send-and-save! palaute))
+    :lahetys #(palaute-check-send-and-save! %1 %2 :email) palaute))
+
+(declare send-sms-invitation!)
+
+(def sms-kyselytyypit
+  "Kyselytyypit, joista lähetetään myös tekstiviesti."
+  #{"valmistuneet" "osia_suorittaneet"})
 
 (defn handle-unsent-palaute!
   "Tekee kaiken mitä pitää tehdä palautteelle josta ei ole vielä lähetetty
-  viestiä."
-  [palaute]
-  ;; TODO: also process viestinvalityspalvelu reports
-  (send-invitation! palaute))
+  viestiä: lähettää sähköpostiviestin ja (jos aiheellista)
+  tekstiviestin.  Palauttaa kummankin lähetyksen tuloksen.  Jos
+  optiona annetaan :sms? false, lähetetään vain sähköpostiviesti."
+  ([palaute] (handle-unsent-palaute! palaute {}))
+  ([palaute {:keys [sms?] :or {sms? true}}]
+    ;; TODO: also process viestinvalityspalvelu reports
+    (let [email-result (send-invitation! palaute)]
+      {:email email-result
+       ;; palaute is re-read because email handling may have changed it
+       :sms (when sms?
+              (send-sms-invitation!
+                (palaute/get-by-id! db/spec {:id (:id palaute)})))})))
 
 (defn handle-unsent-palautteet!
   "Hakee ja lähettää viestit (kyselykutsut) kaikille palautteille
-  joilla on kyselylinkki mutta viestiä ei ole vielä lähetetty."
-  [kyselytyypit]
-  ;; tep-viestejä ei ole vielä toteutettu
-  (assert (not (contains? (set kyselytyypit) "tyopaikkajakson_suorittaneet")))
-  (log/info "Processing messages for kyselytyypit" kyselytyypit)
-  (doall (map handle-unsent-palaute!
-              (palaute/get-unsent-palautteet!
-                db/spec {:kyselytyypit kyselytyypit
-                         :viestityyppi "email"}))))
+  joilla on kyselylinkki mutta viestiä ei ole vielä lähetetty.
+  Ensin käsitellään palautteet, joiden sähköpostiviestiä ei ole
+  käsitelty (ja samalla niiden tekstiviestit), sitten palautteet,
+  joiden sähköpostiviesti on käsitelty mutta tekstiviesti ei.
+  Tekstiviestejä käsitellään vain, jos eHOKS on vastuussa niiden
+  lähettämisestä.  Optioilla :email? false tai :sms? false voi jättää
+  vastaavat viestit käsittelemättä.  Palauttaa sähköpostikäsittelyn
+  tulokset avaimessa :lahetykset ja tekstiviestikäsittelyn tulokset
+  avaimessa :sms-lahetykset (nil, jos eHOKS ei lähetä tekstiviestejä);
+  käsittelemättä jätetyn viestityypin avain puuttuu."
+  ([kyselytyypit] (handle-unsent-palautteet! kyselytyypit {}))
+  ([kyselytyypit {:keys [email? sms?] :or {email? true sms? true}}]
+    ;; tep-viestejä ei ole vielä toteutettu
+    (assert (not (contains? (set kyselytyypit)
+                            "tyopaikkajakson_suorittaneet")))
+    (let [sms-tyypit (filter sms-kyselytyypit kyselytyypit)]
+      (cond-> {}
+        email?
+        (assoc :lahetykset
+               (do (log/info "Processing messages for kyselytyypit"
+                             kyselytyypit)
+                   (doall (map #(handle-unsent-palaute! % {:sms? sms?})
+                               (palaute/get-unsent-palautteet!
+                                 db/spec {:kyselytyypit kyselytyypit
+                                          :viestityyppi "email"})))))
+        sms?
+        (assoc :sms-lahetykset
+               (cond
+                 (not (palaute/ehoks-sends-sms?))
+                 (log/info "handle-unsent-palautteet!:"
+                           "configured to not send SMS")
+
+                 (empty? sms-tyypit)
+                 []
+
+                 :else
+                 (do (log/info "Processing SMS messages for kyselytyypit"
+                               sms-tyypit)
+                     (doall (map send-sms-invitation!
+                                 (palaute/get-unsent-palautteet!
+                                   db/spec {:kyselytyypit sms-tyypit
+                                            :viestityyppi "sms"}))))))))))
 
 (defn record-sending-to-db-hp-and-arvo!
   "Päivittää Arvoon ja tietokantaan palautteen tilan sekä vastaamisajan
@@ -223,6 +320,16 @@
    ["REJECT"] :lahetys-epaonnistunut,
    ["DELIVERYDELAY"] :odottaa-lahetysta})
 
+(defn palauteviesti-tila
+  "Palauttaa palautteen annetun tyyppisen (:email tai :sms) viestin
+  tilan, tai nil jos sellaista viestiä ei ole."
+  [{:keys [existing-palaute tx]} viestityyppi]
+  (->> (get-by-palaute-and-viestityypit!
+         (or tx db/spec) {:palaute-id (:id existing-palaute)
+                          :viestityypit [(name viestityyppi)]})
+       (first)
+       :tila))
+
 (defn update-delivery-status!
   "Päivittää lähetysstatuksen yhdelle viestille ja päivittää palautteen
   tiedot vastaavasti."
@@ -246,9 +353,12 @@
     (when (= :lahetys-epaonnistunut viesti-tila)
       ;; also temporary fix: Herätepalvelu doesn't ever report failed
       ;; SMS's to Arvo, so we need to report the failed sending here
-      ;; already.
-      (arvo/update-kyselytunnus!
-        (:arvo-tunniste existing-palaute) "lahetys_epaonnistunut" nil nil)
+      ;; already.  If eHOKS sends SMS's, we only report failure when
+      ;; SMS sending has failed, too.
+      (when (or (not (palaute/ehoks-sends-sms?))
+                (= "lahetys_epaonnistunut" (palauteviesti-tila ctx :sms)))
+        (arvo/update-kyselytunnus!
+          (:arvo-tunniste existing-palaute) "lahetys_epaonnistunut" nil nil))
       (sync-to-heratepalvelu! ctx))))
 
 (defn handle-palaute-waiting-for-sending-status!
@@ -271,3 +381,69 @@
                 db/spec {:tila "odottaa_lahetysta"
                          :viestityypit ["email" "email_muistutus_1"
                                         "email_muistutus_2"]}))))
+
+;; SMS-viestit
+
+(defn send-palaute-initial-sms!
+  "Lähettää tekstiviestin, jossa kutsutaan vastaamaan Arvossa olevaan
+  kyselyyn.  Palauttaa viestin tilan ja Elisan muuntaman numeron.
+  Elisa ei kerro viestin perillemenosta, vain siitä, hyväksyttiinkö
+  viesti lähetettäväksi."
+  [{:keys [existing-palaute hoks opiskeluoikeus]}]
+  (let [numero (:puhelinnumero hoks)
+        oppilaitos (organisaatio/get-organisaatio!
+                     (:oid (:oppilaitos opiskeluoikeus)))
+        oppilaitos-nimi (:fi (:nimi oppilaitos))
+        body (elisa/amis-msg-body (:kyselylinkki existing-palaute)
+                                  oppilaitos-nimi)
+        _ (log/info "Sending" (:kyselytyyppi existing-palaute)
+                    "SMS invitation for palaute" (:id existing-palaute))
+        resp (elisa/send-sms numero body)
+        {:keys [status converted]}
+        (or (get-in resp [:body :messages (keyword numero)])
+            (throw (ex-info "Invalid response from Elisa"
+                            {:type ::viestin-lahetys-epaonnistui
+                             :body (:body resp)})))]
+    (log/info "SMS for palaute" (:id existing-palaute)
+              "got Elisa status" status)
+    {:tila (if (#{"CREATED" "mock-lahetys"} status)
+             :lahetetty
+             :lahetys-epaonnistunut)
+     :vastaanottaja converted}))
+
+(defn record-viesti-result!
+  "Päivittää palautteen, Arvon ja Herätepalvelun tiedot viestin
+  lähetyksen (tai lähettämättä jättämisen) jälkeen.  Jos viesti odottaa
+  vielä lähetystä, tiedot päivitetään vasta, kun sen tila selviää (ks.
+  update-delivery-status!)."
+  [{:keys [existing-palaute] :as ctx} viestityyppi viesti-tila]
+  (cond
+    (= :odottaa-lahetysta viesti-tila)
+    nil
+
+    (= "lahetetty" (:tila existing-palaute))
+    ;; palaute already sent by another message, so nothing to update
+    ;; except message states in Herätepalvelu
+    (sync-to-heratepalvelu! ctx)
+
+    (= :lahetetty viesti-tila)
+    (record-sending-to-db-hp-and-arvo!
+      (assoc ctx :viesti-status viestityyppi))
+
+    :else
+    (let [muu-viestityyppi (if (= :sms viestityyppi) :email :sms)]
+      ;; failure is reported to Arvo only when all messages have failed
+      (when (= "lahetys_epaonnistunut"
+               (palauteviesti-tila ctx muu-viestityyppi))
+        (arvo/update-kyselytunnus!
+          (:arvo-tunniste existing-palaute) "lahetys_epaonnistunut"
+          nil nil))
+      (sync-to-heratepalvelu! ctx))))
+
+(defn send-sms-invitation!
+  "Lähettää tekstiviestin yhdelle palautteelle, jos aiheellista."
+  [palaute]
+  (log/info "Processing SMS survey invitation for" (:kyselytyyppi palaute)
+            "palaute" (:id palaute))
+  (handling/call-with-context-and-error-handling
+    :lahetys #(palaute-check-send-and-save! %1 %2 :sms) palaute))
