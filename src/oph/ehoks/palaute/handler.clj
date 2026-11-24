@@ -67,12 +67,19 @@
 
             (c-api/POST "/kutsuviestit" []
               :summary "Lähettää palautekutsut niille palautteille, jotka
-                       odottavat lähetystä."
+                       odottavat lähetystä.  Parametri viestityyppi
+                       rajaa lähetettävät viestit sähköposteihin (email)
+                       tai tekstiviesteihin (sms); oletuksena lähetetään
+                       molemmat.  Tekstiviestejä lähetetään vain, jos
+                       eHOKS on vastuussa niiden lähettämisestä."
+              :query-params [{viestityyppi :- (s/enum "email" "sms") nil}]
               (let [tulos (lahetys/handle-unsent-palautteet!
-                            ["aloittaneet" "valmistuneet" "osia_suorittaneet"])]
-                (-> {:lahetykset tulos}
+                            ["aloittaneet" "valmistuneet" "osia_suorittaneet"]
+                            {:email? (not= viestityyppi "sms")
+                             :sms? (not= viestityyppi "email")})]
+                (-> tulos
                     (restful/ok)
-                    (assoc ::audit/target {:lahetykset tulos})))))
+                    (assoc ::audit/target tulos)))))
 
           (c-api/context "/tyoelamapalaute" []
             :tags ["tyoelamapalaute"]
