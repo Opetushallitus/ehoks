@@ -49,7 +49,7 @@
                           (arvo/get-kyselytunnus-status!)))
            :niputuspvm            (tep/next-niputus-date (date/now))
            :vastaamisajan-alkupvm (greatest (:heratepvm existing-palaute)
-                                             (date/now))
+                                            (date/now))
            :opiskeluoikeus opiskeluoikeus
            :suoritus suoritus
            :hk-toteuttaja (delay (palaute/hankintakoulutuksen-toteuttaja! hoks))
