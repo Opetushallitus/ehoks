@@ -3,7 +3,7 @@
             [clojure.data]
             [clojure.test :refer [are deftest is testing use-fixtures]]
             [clojure.tools.logging.test :refer [logged? with-log]]
-            [medley.core :refer [find-first remove-vals]]
+            [medley.core :refer [find-first greatest remove-vals]]
             [oph.ehoks.db :as db]
             [oph.ehoks.db.db-operations.db-helpers :as db-helpers]
             [oph.ehoks.db.db-operations.hoks :as db-hoks]
@@ -419,7 +419,7 @@
 (defn- build-expected-herate
   [jakso hoks]
   (let [heratepvm (:loppu jakso)
-        voimassa-alkupvm (tep/next-niputus-date heratepvm)]
+        voimassa-alkupvm (greatest heratepvm (date/now))]
     {:tila                           "odottaa_kasittelya"
      :kyselytyyppi                   "tyopaikkajakson_suorittaneet"
      :hoks-id                        (:id hoks)
@@ -538,6 +538,22 @@
             (is (logged? 'oph.ehoks.palaute.tyoelama
                          :info
                          #":jo-lahetetty"))))))))
+
+(deftest handling-context-starts-response-period-on-processing-date
+  (let [heratepvm (LocalDate/of 2023 12 15)
+        processing-date (LocalDate/of 2023 12 25)
+        palaute {:hoks-id (:id hoks-test/hoks-1)
+                 :heratepvm heratepvm}]
+    (with-redefs [date/now (constantly processing-date)
+                  handling/get-hoks-by-id! (constantly {})
+                  koski/get-existing-opiskeluoikeus!
+                  (constantly {:suoritukset []})
+                  palaute/koulutustoimija-oid! (constantly "toimija")
+                  palaute/toimipiste-oid! (constantly "toimipiste")
+                  palaute/hankintakoulutuksen-toteuttaja!
+                  (constantly "hk-toteuttaja")]
+      (is (= processing-date
+             (:vastaamisajan-alkupvm (handling/build-ctx! palaute)))))))
 
 (deftest test-initiate-all-uninitiated!
   (with-redefs [date/now (constantly (LocalDate/of 2023 10 18))
