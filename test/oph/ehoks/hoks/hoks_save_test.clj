@@ -617,11 +617,11 @@
 
 (def ^:private tep-palautteet-after-creation
   #{["ei_laheteta" "1"
-     (LocalDate/of 2019 3 1) (LocalDate/of 2019 3 30)]
+     (LocalDate/of 2019 2 19) (LocalDate/of 2019 3 20)]
     ["odottaa_kasittelya" "1234567890"
-     (LocalDate/of 2019 4 1) (LocalDate/of 2019 4 30)]
+     (LocalDate/of 2019 3 14) (LocalDate/of 2019 4 12)]
     ["odottaa_kasittelya" "abcd"
-     (LocalDate/of 2019 3 1) (LocalDate/of 2019 3 30)]})
+     (LocalDate/of 2019 2 15) (LocalDate/of 2019 3 16)]})
 
 (def ^:private palaute-tapahtumat-after-creation
   #{["aloittaneet" (LocalDate/of 2019 3 18)
@@ -644,11 +644,11 @@
 
 (def ^:private palautteet-after-updated-hoks
   #{["ei_laheteta" "tyopaikkajakson_suorittaneet"
-     "abcd" (LocalDate/parse "2019-03-01")]
+     "abcd" (LocalDate/parse "2019-02-15")]
     ["odottaa_kasittelya" "tyopaikkajakson_suorittaneet"
-     "1234567890" (LocalDate/parse "2019-08-01")]
+     "1234567890" (LocalDate/parse "2019-07-15")]
     ["ei_laheteta" "tyopaikkajakson_suorittaneet"
-     "1" (LocalDate/parse "2019-03-01")]
+     "1" (LocalDate/parse "2019-02-19")]
     ["odottaa_kasittelya" "valmistuneet"
      nil (LocalDate/parse "2022-11-01")]
     ["odottaa_kasittelya" "aloittaneet"

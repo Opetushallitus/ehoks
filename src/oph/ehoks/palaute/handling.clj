@@ -1,7 +1,7 @@
 (ns oph.ehoks.palaute.handling
   (:require [clojure.java.jdbc :as jdbc]
             [clojure.tools.logging :as log]
-            [medley.core :refer [find-first]]
+            [medley.core :refer [find-first greatest]]
             [oph.ehoks.db :as db]
             [oph.ehoks.db.dynamodb :as ddb]
             [oph.ehoks.external.arvo :as arvo]
@@ -48,8 +48,8 @@
            (delay (some-> (:arvo-tunniste existing-palaute)
                           (arvo/get-kyselytunnus-status!)))
            :niputuspvm            (tep/next-niputus-date (date/now))
-           :vastaamisajan-alkupvm (tep/next-niputus-date
-                                    (:heratepvm existing-palaute))
+           :vastaamisajan-alkupvm (greatest (:heratepvm existing-palaute)
+                                            (date/now))
            :opiskeluoikeus opiskeluoikeus
            :suoritus suoritus
            :hk-toteuttaja (delay (palaute/hankintakoulutuksen-toteuttaja! hoks))
