@@ -23,6 +23,7 @@
         (let [batch {:first-id first-id :batch-end batch-end}
               mapping (find-hoks-ids tx batch)]
           (when (seq mapping)
-            (fill-hoks-ids! tx {:pairs (mapv (juxt :oht-id :hoks-id) mapping)})))
+            (fill-hoks-ids!
+              tx {:pairs (mapv (juxt :oht-id :hoks-id) mapping)})))
         (save-cursor! tx {:last-oht-id batch-end})
         batch-end))))
