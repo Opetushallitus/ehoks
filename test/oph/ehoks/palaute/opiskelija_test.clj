@@ -590,8 +590,9 @@
                       (fn [^String url options]
                         (when (.endsWith url "/api/vastauslinkki/v1")
                           (swap! vastauslinkki-counter inc)
-                          (is (not (empty? (get-in options
-                                                   [:form-params :request_id]))))
+                          (is (not (empty?
+                                     (get-in options
+                                             [:form-params :request_id]))))
                           {:status 200
                            :body {:tunnus (str "foo" @vastauslinkki-counter)
                                   :kysely_linkki (str
