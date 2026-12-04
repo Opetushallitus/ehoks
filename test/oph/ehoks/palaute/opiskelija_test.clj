@@ -1,5 +1,6 @@
 (ns oph.ehoks.palaute.opiskelija-test
   (:require [clojure.test :refer [are deftest is testing use-fixtures]]
+            [clj-http.client :as http-client]
             [medley.core :refer [find-first remove-vals]]
             [oph.ehoks.db :as db]
             [oph.ehoks.db.db-operations.db-helpers :as db-ops]
@@ -7,7 +8,6 @@
             [oph.ehoks.db.dynamodb :as ddb]
             [oph.ehoks.external.arvo :as arvo]
             [oph.ehoks.external.aws-sqs :as sqs]
-            [oph.ehoks.external.http-client :as client]
             [oph.ehoks.external.koski :as koski]
             [oph.ehoks.external.koski-test :as koski-test]
             [oph.ehoks.external.oppijanumerorekisteri :as onr]
@@ -526,22 +526,22 @@
                 ["odottaa_kasittelya" "valmistuneet"]]
                (map (juxt :tila :kyselytyyppi) heratteet))))
       (testing "Arvo call for amispalaute is done"
-        (client/set-post!
-          (fn [^String url _]
-            (when (.endsWith url "/api/vastauslinkki/v1")
-              {:status 200
-               :body {:tunnus "foo"
-                      :kysely_linkki "https://arvovastaus.csc.fi/v/foo"
-                      :voimassa_loppupvm "2024-10-10"}})))
-        (are [kysely-type]
-             (let [herate (find-first
-                            (comp (partial = kysely-type) :kyselytyyppi)
-                            heratteet)
-                   resp (create-arvo-kyselylinkki! herate)]
-               (= [:kysely_linkki :tunnus :voimassa_loppupvm]
-                  (sort (keys resp))))
-          "aloittaneet" "valmistuneet")
-        (client/reset-functions!))
+        (with-redefs [http-client/post
+                      (fn [^String url _]
+                        (when (.endsWith url "/api/vastauslinkki/v1")
+                          {:status 200
+                           :body {:tunnus "foo"
+                                  :kysely_linkki
+                                  "https://arvovastaus.csc.fi/v/foo"
+                                  :voimassa_loppupvm "2024-10-10"}}))]
+          (are [kysely-type]
+               (let [herate (find-first
+                              (comp (partial = kysely-type) :kyselytyyppi)
+                              heratteet)
+                     resp (create-arvo-kyselylinkki! herate)]
+                 (= [:kysely_linkki :tunnus :voimassa_loppupvm]
+                    (sort (keys resp))))
+            "aloittaneet" "valmistuneet")))
       (testing "Arvo is given correct values"
         (let [saved-req (atom nil)]
           (with-redefs [arvo/create-kyselytunnus!
@@ -586,41 +586,45 @@
           (palaute/get-palautteet-waiting-for-vastaajatunnus!
             db/spec {:kyselytyypit ["aloittaneet" "valmistuneet"]})]
       (testing "successful Arvo call for amispalaute"
-        (client/set-post!
-          (fn [^String url options]
-            (when (.endsWith url "/api/vastauslinkki/v1")
-              (swap! vastauslinkki-counter inc)
-              (is (not (empty? (get-in options [:form-params :request_id]))))
-              {:status 200
-               :body {:tunnus (str "foo" @vastauslinkki-counter)
-                      :kysely_linkki (str "https://arvovastaus.csc.fi/v/foo"
-                                          @vastauslinkki-counter)
-                      :voimassa_loppupvm "2024-10-10"}})))
-        (is (->> heratteet
-                 (find-first (comp (partial = "valmistuneet") :kyselytyyppi))
-                 (vt/create-vastaajatunnus!)
-                 (some?)))
-        (is (= [["odottaa_kasittelya" "aloittaneet"]
-                ["kysely_muodostettu" "valmistuneet"]]
-               (->> {:hoks-id (:id hoks)
-                     :kyselytyypit ["aloittaneet" "valmistuneet"]}
-                    (palaute/get-by-hoks-id-and-kyselytyypit! db/spec)
-                    (map (juxt :tila :kyselytyyppi)))))
-        (is (= [["odottaa_kasittelya" "odottaa_kasittelya"
-                 {:request-id 0
-                  :osaamisen-saavuttamisen-pvm "2024-02-05"}]
-                ["odottaa_kasittelya" "kysely_muodostettu"
-                 {:request-id 36
-                  :arvo_response
-                  {:tunnus "foo1"
-                   :kysely_linkki "https://arvovastaus.csc.fi/v/foo1"
-                   :voimassa_loppupvm "2024-10-10"}}]]
-               (->> {:hoks-id (:id hoks) :kyselytyypit ["valmistuneet"]}
-                    (tapahtuma/get-all-by-hoks-id-and-kyselytyypit!
-                      db/spec)
-                    (map (juxt :vanha-tila :uusi-tila
-                               #(update (:lisatiedot %) :request-id count))))))
-        (client/reset-functions!))
+        (with-redefs [http-client/post
+                      (fn [^String url options]
+                        (when (.endsWith url "/api/vastauslinkki/v1")
+                          (swap! vastauslinkki-counter inc)
+                          (is (not (empty?
+                                     (get-in options
+                                             [:form-params :request_id]))))
+                          {:status 200
+                           :body {:tunnus (str "foo" @vastauslinkki-counter)
+                                  :kysely_linkki (str
+                                                   "https://arvovastaus.csc.fi/"
+                                                   "v/foo"
+                                                   @vastauslinkki-counter)
+                                  :voimassa_loppupvm "2024-10-10"}}))]
+          (is (->> heratteet
+                   (find-first (comp (partial = "valmistuneet") :kyselytyyppi))
+                   (vt/create-vastaajatunnus!)
+                   (some?)))
+          (is (= [["odottaa_kasittelya" "aloittaneet"]
+                  ["kysely_muodostettu" "valmistuneet"]]
+                 (->> {:hoks-id (:id hoks)
+                       :kyselytyypit ["aloittaneet" "valmistuneet"]}
+                      (palaute/get-by-hoks-id-and-kyselytyypit! db/spec)
+                      (map (juxt :tila :kyselytyyppi)))))
+          (is (= [["odottaa_kasittelya" "odottaa_kasittelya"
+                   {:request-id 0
+                    :osaamisen-saavuttamisen-pvm "2024-02-05"}]
+                  ["odottaa_kasittelya" "kysely_muodostettu"
+                   {:request-id 36
+                    :arvo_response
+                    {:tunnus "foo1"
+                     :kysely_linkki "https://arvovastaus.csc.fi/v/foo1"
+                     :voimassa_loppupvm "2024-10-10"}}]]
+                 (->> {:hoks-id (:id hoks) :kyselytyypit ["valmistuneet"]}
+                      (tapahtuma/get-all-by-hoks-id-and-kyselytyypit!
+                        db/spec)
+                      (map (juxt :vanha-tila :uusi-tila
+                                 #(update (:lisatiedot %)
+                                          :request-id count))))))))
       (testing "get kyselylinkit returns linkki from palaute"
         (let [loppupvm (.plusMonths (LocalDateTime/now) 1)]
           (with-redefs [oph.ehoks.external.arvo/get-kyselytunnus-status!
@@ -658,60 +662,62 @@
                          @ddb/faraday-opts @(ddb/tables :amis) ddb-key)]
           (is (empty? ddb-item))))
       (testing "unsuccessful Arvo call for amispalaute"
-        (client/set-post!
-          (fn [^String url _]
-            (when (.endsWith url "/api/vastauslinkki/v1")
-              (throw
-                (ex-info "bad request" {:status 400 :body arvo-error-body})))))
-        (->> heratteet
-             (find-first (comp (partial = "aloittaneet") :kyselytyyppi))
-             (vt/create-vastaajatunnus!))
-        (is (= [["odottaa_kasittelya" "aloittaneet"]
-                ["kysely_muodostettu" "valmistuneet"]]
-               (->> {:hoks-id (:id hoks)
-                     :kyselytyypit ["aloittaneet" "valmistuneet"]}
-                    (palaute/get-by-hoks-id-and-kyselytyypit! db/spec)
-                    (map (juxt :tila :kyselytyyppi)))))
-        (is (= [["odottaa_kasittelya" "odottaa_kasittelya"
-                 {:request-id 0
-                  :ensikertainen-hyvaksyminen "2023-04-16"}]
-                ["odottaa_kasittelya" "odottaa_kasittelya"
-                 {:request-id 36
-                  :errormsg "HTTP request error: bad request"
-                  :body arvo-error-body}]]
-               (->> {:hoks-id (:id hoks) :kyselytyypit ["aloittaneet"]}
-                    (tapahtuma/get-all-by-hoks-id-and-kyselytyypit!
-                      db/spec)
-                    (map (juxt :vanha-tila :uusi-tila
-                               #(update (:lisatiedot %) :request-id count))))))
-        (client/reset-functions!))
+        (with-redefs [http-client/post
+                      (fn [^String url _]
+                        (when (.endsWith url "/api/vastauslinkki/v1")
+                          (throw
+                            (ex-info "bad request"
+                                     {:status 400 :body arvo-error-body}))))]
+          (->> heratteet
+               (find-first (comp (partial = "aloittaneet") :kyselytyyppi))
+               (vt/create-vastaajatunnus!))
+          (is (= [["odottaa_kasittelya" "aloittaneet"]
+                  ["kysely_muodostettu" "valmistuneet"]]
+                 (->> {:hoks-id (:id hoks)
+                       :kyselytyypit ["aloittaneet" "valmistuneet"]}
+                      (palaute/get-by-hoks-id-and-kyselytyypit! db/spec)
+                      (map (juxt :tila :kyselytyyppi)))))
+          (is (= [["odottaa_kasittelya" "odottaa_kasittelya"
+                   {:request-id 0
+                    :ensikertainen-hyvaksyminen "2023-04-16"}]
+                  ["odottaa_kasittelya" "odottaa_kasittelya"
+                   {:request-id 36
+                    :errormsg "HTTP request error: bad request"
+                    :body arvo-error-body}]]
+                 (->> {:hoks-id (:id hoks) :kyselytyypit ["aloittaneet"]}
+                      (tapahtuma/get-all-by-hoks-id-and-kyselytyypit!
+                        db/spec)
+                      (map (juxt :vanha-tila :uusi-tila
+                                 #(update (:lisatiedot %)
+                                          :request-id count))))))))
       (testing "non-recoverable error in Arvo call"
-        (client/set-post!
-          (fn [^String url _]
-            (when (.endsWith url "/api/vastauslinkki/v1")
-              (throw
-                (ex-info "not found"
-                         {:status 404 :body "{\"error\": \"ei-kyselya\"}"})))))
-        (->> heratteet
-             (find-first (comp (partial = "aloittaneet") :kyselytyyppi))
-             (vt/create-vastaajatunnus!))
-        (is (= [["odottaa_kasittelya" "odottaa_kasittelya"
-                 {:request-id 0
-                  :ensikertainen-hyvaksyminen "2023-04-16"}]
-                ["odottaa_kasittelya" "odottaa_kasittelya"
-                 {:request-id 36
-                  :errormsg "HTTP request error: bad request"
-                  :body arvo-error-body}]
-                ["odottaa_kasittelya" "ei_laheteta"
-                 {:heratepvm "2023-04-16"
-                  :request-id 36
-                  :opiskeluoikeus-oid "1.2.246.562.15.10000000009"}]]
-               (->> {:hoks-id (:id hoks) :kyselytyypit ["aloittaneet"]}
-                    (tapahtuma/get-all-by-hoks-id-and-kyselytyypit!
-                      db/spec)
-                    (map (juxt :vanha-tila :uusi-tila
-                               #(update (:lisatiedot %) :request-id count))))))
-        (client/reset-functions!))
+        (with-redefs [http-client/post
+                      (fn [^String url _]
+                        (when (.endsWith url "/api/vastauslinkki/v1")
+                          (throw
+                            (ex-info "not found"
+                                     {:status 404
+                                      :body "{\"error\": \"ei-kyselya\"}"}))))]
+          (->> heratteet
+               (find-first (comp (partial = "aloittaneet") :kyselytyyppi))
+               (vt/create-vastaajatunnus!))
+          (is (= [["odottaa_kasittelya" "odottaa_kasittelya"
+                   {:request-id 0
+                    :ensikertainen-hyvaksyminen "2023-04-16"}]
+                  ["odottaa_kasittelya" "odottaa_kasittelya"
+                   {:request-id 36
+                    :errormsg "HTTP request error: bad request"
+                    :body arvo-error-body}]
+                  ["odottaa_kasittelya" "ei_laheteta"
+                   {:heratepvm "2023-04-16"
+                    :request-id 36
+                    :opiskeluoikeus-oid "1.2.246.562.15.10000000009"}]]
+                 (->> {:hoks-id (:id hoks) :kyselytyypit ["aloittaneet"]}
+                      (tapahtuma/get-all-by-hoks-id-and-kyselytyypit!
+                        db/spec)
+                      (map (juxt :vanha-tila :uusi-tila
+                                 #(update (:lisatiedot %)
+                                          :request-id count))))))))
       (testing "ei-laheteta when heratepvm disappears from HOKS"
         (with-redefs [handling/get-hoks-by-id!
                       (fn [id] (dissoc (hoks/get-by-id id)
@@ -747,64 +753,65 @@
             db/spec
             {:hoks-id (:id hoks) :kyselytyypit ["aloittaneet" "valmistuneet"]})]
       (testing "handle-amis-palautteet-on-heratepvm!"
-        (client/set-post!
-          (fn [^String url options]
-            (when (.endsWith url "/api/vastauslinkki/v1")
-              (swap! vastauslinkki-counter inc)
-              (swap! arvo-requests conj (:form-params options))
-              {:status 200
-               :body {:tunnus (str "bar" @vastauslinkki-counter)
-                      :kysely_linkki (str "https://arvovastaus.csc.fi/v/bar"
-                                          @vastauslinkki-counter)
-                      :voimassa_loppupvm "2024-10-10"}})))
-        (is (= ["bar1" "bar2"]
-               (vt/handle-amis-palautteet-on-heratepvm! {})))
-        (is (= ["ei_kuulu_lahetettavien_perusjoukkoon" "odottaa_lahetysta"]
-               (map (comp :tila :metatiedot) @arvo-requests)))
-        (is (= [true false]
-               (map (comp :ei_kuulu_lahetettavien_perusjoukkoon :metatiedot)
-                    @arvo-requests)))
-        (is (= [["kysely_muodostettu" "aloittaneet"]
-                ["kysely_muodostettu" "valmistuneet"]]
-               (->> {:hoks-id (:id hoks)
-                     :kyselytyypit ["aloittaneet" "valmistuneet"]}
-                    (palaute/get-by-hoks-id-and-kyselytyypit! db/spec)
-                    (map (juxt :tila :kyselytyyppi)))))
-        (testing (str "Doesn't create kyselylinkki if herate already exists "
-                      "in Heratepalvelu.")
-          ; Reset aloituskysely and paattokysely to back to state
-          ; before vastaajatunnus creation.
-          (palaute/update! db/spec aloituskysely)
-          (palaute/update! db/spec paattokysely)
-          (ddb/sync-amis-herate!
-            (op/build-amisherate-record-for-heratepalvelu
-              (assoc ctx
-                     :existing-palaute aloituskysely
-                     :koulutustoimija "1.2.246.562.10.346830761110"
-                     :hk-toteuttaja (delay nil)))
-            :after-all-processing)
-          (is (= 2 @vastauslinkki-counter))
-          (vt/handle-amis-palautteet-on-heratepvm! {})
-          (is (= 3 @vastauslinkki-counter)) ; not incremented for aloitus
-          (is (= [["heratepalvelussa" "aloittaneet"]
-                  ["odottaa_kasittelya" "valmistuneet"]]
+        (with-redefs [http-client/post
+                      (fn [^String url options]
+                        (when (.endsWith url "/api/vastauslinkki/v1")
+                          (swap! vastauslinkki-counter inc)
+                          (swap! arvo-requests conj (:form-params options))
+                          {:status 200
+                           :body {:tunnus (str "bar" @vastauslinkki-counter)
+                                  :kysely_linkki (str
+                                                   "https://arvovastaus.csc.fi/"
+                                                   "v/bar"
+                                                   @vastauslinkki-counter)
+                                  :voimassa_loppupvm "2024-10-10"}}))]
+          (is (= ["bar1" "bar2"]
+                 (vt/handle-amis-palautteet-on-heratepvm! {})))
+          (is (= ["ei_kuulu_lahetettavien_perusjoukkoon" "odottaa_lahetysta"]
+                 (map (comp :tila :metatiedot) @arvo-requests)))
+          (is (= [true false]
+                 (map (comp :ei_kuulu_lahetettavien_perusjoukkoon :metatiedot)
+                      @arvo-requests)))
+          (is (= [["kysely_muodostettu" "aloittaneet"]
+                  ["kysely_muodostettu" "valmistuneet"]]
                  (->> {:hoks-id (:id hoks)
                        :kyselytyypit ["aloittaneet" "valmistuneet"]}
                       (palaute/get-by-hoks-id-and-kyselytyypit! db/spec)
                       (map (juxt :tila :kyselytyyppi)))))
-          (ddb/sync-amis-herate!
-            (op/build-amisherate-record-for-heratepalvelu
-              (assoc ctx
-                     :existing-palaute paattokysely
-                     :koulutustoimija "1.2.246.562.10.346830761110"
-                     :hk-toteuttaja (delay nil)))
-            :after-all-processing)
-          (vt/handle-amis-palautteet-on-heratepvm! {})
-          (is (= 3 @vastauslinkki-counter)) ; not incremented for either
-          (is (= [["heratepalvelussa" "aloittaneet"]
-                  ["heratepalvelussa" "valmistuneet"]]
-                 (->> {:hoks-id (:id hoks)
-                       :kyselytyypit ["aloittaneet" "valmistuneet"]}
-                      (palaute/get-by-hoks-id-and-kyselytyypit! db/spec)
-                      (map (juxt :tila :kyselytyyppi))))))
-        (client/reset-functions!)))))
+          (testing (str "Doesn't create kyselylinkki if herate already exists "
+                        "in Heratepalvelu.")
+          ; Reset aloituskysely and paattokysely to back to state
+          ; before vastaajatunnus creation.
+            (palaute/update! db/spec aloituskysely)
+            (palaute/update! db/spec paattokysely)
+            (ddb/sync-amis-herate!
+              (op/build-amisherate-record-for-heratepalvelu
+                (assoc ctx
+                       :existing-palaute aloituskysely
+                       :koulutustoimija "1.2.246.562.10.346830761110"
+                       :hk-toteuttaja (delay nil)))
+              :after-all-processing)
+            (is (= 2 @vastauslinkki-counter))
+            (vt/handle-amis-palautteet-on-heratepvm! {})
+            (is (= 3 @vastauslinkki-counter)) ; not incremented for aloitus
+            (is (= [["heratepalvelussa" "aloittaneet"]
+                    ["odottaa_kasittelya" "valmistuneet"]]
+                   (->> {:hoks-id (:id hoks)
+                         :kyselytyypit ["aloittaneet" "valmistuneet"]}
+                        (palaute/get-by-hoks-id-and-kyselytyypit! db/spec)
+                        (map (juxt :tila :kyselytyyppi)))))
+            (ddb/sync-amis-herate!
+              (op/build-amisherate-record-for-heratepalvelu
+                (assoc ctx
+                       :existing-palaute paattokysely
+                       :koulutustoimija "1.2.246.562.10.346830761110"
+                       :hk-toteuttaja (delay nil)))
+              :after-all-processing)
+            (vt/handle-amis-palautteet-on-heratepvm! {})
+            (is (= 3 @vastauslinkki-counter)) ; not incremented for either
+            (is (= [["heratepalvelussa" "aloittaneet"]
+                    ["heratepalvelussa" "valmistuneet"]]
+                   (->> {:hoks-id (:id hoks)
+                         :kyselytyypit ["aloittaneet" "valmistuneet"]}
+                        (palaute/get-by-hoks-id-and-kyselytyypit! db/spec)
+                        (map (juxt :tila :kyselytyyppi)))))))))))

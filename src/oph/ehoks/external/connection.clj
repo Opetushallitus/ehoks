@@ -1,10 +1,12 @@
 (ns oph.ehoks.external.connection
   (:require [oph.ehoks.config :refer [config]]
-            [oph.ehoks.external.http-client :as client]))
+            [clj-http.client :as client]))
 
 (def get-client-fn
-  (some-fn {:delete client/delete :get client/get
-            :post client/post :patch client/patch}
+  (some-fn {:delete (fn [url options] (client/delete url options))
+            :get (fn [url options] (client/get url options))
+            :post (fn [url options] (client/post url options))
+            :patch (fn [url options] (client/patch url options))}
            #(throw (ex-info "Unsupported method" {:method %}))))
 
 (defn with-api-headers
