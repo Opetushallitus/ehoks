@@ -5,6 +5,7 @@
             [oph.ehoks.utils.date :as date]
             [oph.ehoks.palaute.initiation :as palaute]
             [oph.ehoks.palaute.lahetys :as lahetys]
+            [oph.ehoks.palaute.oht-hoks-id-backfill :as oht-backfill]
             [oph.ehoks.palaute.vastaajatunnus :as vt])
   (:import (java.lang AutoCloseable)
            (java.time Period Duration)))
@@ -74,6 +75,16 @@
   (log/info "Done palaute continuous actions.")
   true)
 
+(defn steady-background-actions!
+  "Fill HOKS IDs for one batch of OHT rows."
+  [_]
+  (try
+    (let [result (oht-backfill/run-batch! 20000)]
+      (log/info "OHT hoks_id backfill batch ended with result" result))
+    (catch Exception e
+      (log/error e "Unhandled exception in OHT hoks_id backfill.")))
+  true)
+
 (def schedules
   [{:start (date/time->instant 6 0 0) :period (Period/ofDays 1)
     :action daily-actions!}
@@ -86,7 +97,10 @@
     :action lahetysaika-hourly-actions!}
 
    {:start (date/time->instant 0 3 0) :period (Duration/ofMinutes 5)
-    :action as-often-as-possible-actions!}])
+    :action as-often-as-possible-actions!}
+
+   {:start (date/time->instant 0 0 30) :period (Duration/ofMinutes 5)
+    :action steady-background-actions!}])
 
 (defn run-scheduler!
   "Run a given action periodically starting at start-time and repeating
