@@ -75,14 +75,14 @@
   (log/info "Done palaute continuous actions.")
   true)
 
-(defn oht-hoks-id-actions!
-  "Fill the HOKS ID for the next batch of OHT rows."
+(defn steady-background-actions!
+  "Fill HOKS IDs for one batch of OHT rows."
   [_]
   (try
-    (when-let [cursor (oht-backfill/run-batch! 20000)]
-      (log/info "OHT hoks_id backfill batch completed, cursor:" cursor))
+    (let [result (oht-backfill/run-batch! 20000)]
+      (log/info "OHT hoks_id backfill batch ended with result" result))
     (catch Exception e
-      (log/error e "Unhandled exception in oht-hoks-id-actions!.")))
+      (log/error e "Unhandled exception in OHT hoks_id backfill.")))
   true)
 
 (def schedules
@@ -100,7 +100,7 @@
     :action as-often-as-possible-actions!}
 
    {:start (date/time->instant 0 0 30) :period (Duration/ofMinutes 5)
-    :action oht-hoks-id-actions!}])
+    :action steady-background-actions!}])
 
 (defn run-scheduler!
   "Run a given action periodically starting at start-time and repeating
