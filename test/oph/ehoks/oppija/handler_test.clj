@@ -1,6 +1,7 @@
 (ns oph.ehoks.oppija.handler-test
   (:require [clojure.test :refer [deftest is testing use-fixtures]]
             [clojure.walk :as w]
+            [clj-http.client :as http-client]
             [oph.ehoks.common.api :as common-api]
             [oph.ehoks.external.http-client :as client]
             [oph.ehoks.external.koski :as koski]
@@ -168,30 +169,31 @@
                              :tyyppi "aloittaneet"
                              :oppija-oid oppija-oid
                              :hoks-id 1})
-      (client/set-get!
-        (fn [^String url _]
-          (cond
-            (.endsWith
-              url "/status/abc123")
-            {:status 200
-             :body {:tunnus "abc123",
-                    :voimassa_loppupvm  (str
-                                          (.plusMonths (LocalDate/now) 1)
-                                          "T00:00:00.000Z"),
-                    :vastattu false}})))
-      (let [response
-            (test-utils/with-authenticated-oid
-              store
-              oppija-oid
-              app
-              (mock/request
-                :get
-                (format "%s/%s/kyselylinkit" url oppija-oid)))
-            body (parse-body (:body response))]
-        (is (= (:status response) 200))
-        (eq
-          (:data body)
-          ["https://palaute.fi/abc123"])))))
+      (with-redefs [http-client/get
+                    (fn [^String url _]
+                      (cond
+                        (.endsWith
+                          url "/status/abc123")
+                        {:status 200
+                         :body {:tunnus "abc123",
+                                :voimassa_loppupvm  (str
+                                                      (.plusMonths
+                                                        (LocalDate/now) 1)
+                                                      "T00:00:00.000Z"),
+                                :vastattu false}}))]
+        (let [response
+              (test-utils/with-authenticated-oid
+                store
+                oppija-oid
+                app
+                (mock/request
+                  :get
+                  (format "%s/%s/kyselylinkit" url oppija-oid)))
+              body (parse-body (:body response))]
+          (is (= (:status response) 200))
+          (eq
+            (:data body)
+            ["https://palaute.fi/abc123"]))))))
 
 (deftest kyselylinkit-vastattu
   (testing "GET kyselylinkit vastattu linkki"
@@ -216,38 +218,40 @@
                              :tyyppi "aloittaneet"
                              :oppija-oid (:oppija-oid hoks-data)
                              :hoks-id 1})
-      (client/set-get!
-        (fn [^String url _]
-          (cond
-            (.endsWith
-              url "/status/abc123")
-            {:status 200
-             :body {:tunnus "abc123",
-                    :voimassa_loppupvm  (str
-                                          (.plusMonths (LocalDate/now) 1)
-                                          "T00:00:00.000Z"),
-                    :vastattu false}}
-            (.endsWith
-              url "/status/vastattu")
-            {:status 200
-             :body {:tunnus "abc123",
-                    :voimassa_loppupvm  (str
-                                          (.plusMonths (LocalDate/now) 1)
-                                          "T00:00:00.000Z"),
-                    :vastattu true}})))
-      (let [response
-            (test-utils/with-authenticated-oid
-              store
-              oppija-oid
-              app
-              (mock/request
-                :get
-                (format "%s/%s/kyselylinkit" url oppija-oid)))
-            body (parse-body (:body response))]
-        (is (= (:status response) 200))
-        (eq
-          (:data body)
-          ["https://palaute.fi/abc123"])))))
+      (with-redefs [http-client/get
+                    (fn [^String url _]
+                      (cond
+                        (.endsWith
+                          url "/status/abc123")
+                        {:status 200
+                         :body {:tunnus "abc123",
+                                :voimassa_loppupvm  (str
+                                                      (.plusMonths
+                                                        (LocalDate/now) 1)
+                                                      "T00:00:00.000Z"),
+                                :vastattu false}}
+                        (.endsWith
+                          url "/status/vastattu")
+                        {:status 200
+                         :body {:tunnus "abc123",
+                                :voimassa_loppupvm  (str
+                                                      (.plusMonths
+                                                        (LocalDate/now) 1)
+                                                      "T00:00:00.000Z"),
+                                :vastattu true}}))]
+        (let [response
+              (test-utils/with-authenticated-oid
+                store
+                oppija-oid
+                app
+                (mock/request
+                  :get
+                  (format "%s/%s/kyselylinkit" url oppija-oid)))
+              body (parse-body (:body response))]
+          (is (= (:status response) 200))
+          (eq
+            (:data body)
+            ["https://palaute.fi/abc123"]))))))
 
 (deftest kyselylinkit-vanhentunut-linkki
   (testing "GET kyselylinkit vanhentunut linkki"
@@ -272,38 +276,40 @@
                              :tyyppi "aloittaneet"
                              :oppija-oid (:oppija-oid hoks-data)
                              :hoks-id 1})
-      (client/set-get!
-        (fn [^String url _]
-          (cond
-            (.endsWith
-              url "/status/abc123")
-            {:status 200
-             :body {:tunnus "abc123",
-                    :voimassa_loppupvm  (str
-                                          (.plusMonths (LocalDate/now) 1)
-                                          "T00:00:00.000Z"),
-                    :vastattu false}}
-            (.endsWith
-              url "/status/vanha")
-            {:status 200
-             :body {:tunnus "abc123",
-                    :voimassa_loppupvm  (str
-                                          (.minusDays (LocalDate/now) 1)
-                                          "T00:00:00.000Z"),
-                    :vastattu false}})))
-      (let [response
-            (test-utils/with-authenticated-oid
-              store
-              oppija-oid
-              app
-              (mock/request
-                :get
-                (format "%s/%s/kyselylinkit" url oppija-oid)))
-            body (parse-body (:body response))]
-        (is (= (:status response) 200))
-        (eq
-          (:data body)
-          ["https://palaute.fi/abc123"])))))
+      (with-redefs [http-client/get
+                    (fn [^String url _]
+                      (cond
+                        (.endsWith
+                          url "/status/abc123")
+                        {:status 200
+                         :body {:tunnus "abc123",
+                                :voimassa_loppupvm  (str
+                                                      (.plusMonths
+                                                        (LocalDate/now) 1)
+                                                      "T00:00:00.000Z"),
+                                :vastattu false}}
+                        (.endsWith
+                          url "/status/vanha")
+                        {:status 200
+                         :body {:tunnus "abc123",
+                                :voimassa_loppupvm  (str
+                                                      (.minusDays
+                                                        (LocalDate/now) 1)
+                                                      "T00:00:00.000Z"),
+                                :vastattu false}}))]
+        (let [response
+              (test-utils/with-authenticated-oid
+                store
+                oppija-oid
+                app
+                (mock/request
+                  :get
+                  (format "%s/%s/kyselylinkit" url oppija-oid)))
+              body (parse-body (:body response))]
+          (is (= (:status response) 200))
+          (eq
+            (:data body)
+            ["https://palaute.fi/abc123"]))))))
 
 (deftest kyselylinkit-vastausaika-ei-alkanut
   (testing "GET kyselylinkit vanhentunut linkki"
@@ -323,27 +329,28 @@
                              :tyyppi "aloittaneet"
                              :oppija-oid oppija-oid
                              :hoks-id 1})
-      (client/set-get!
-        (fn [^String url _]
-          (cond
-            (.endsWith
-              url "/status/abc123")
-            {:status 200
-             :body {:tunnus "abc123",
-                    :voimassa_loppupvm  (str
-                                          (.plusMonths (LocalDate/now) 1)
-                                          "T00:00:00.000Z"),
-                    :vastattu false}})))
-      (let [response
-            (test-utils/with-authenticated-oid
-              store
-              oppija-oid
-              app
-              (mock/request
-                :get
-                (format "%s/%s/kyselylinkit" url oppija-oid)))
-            body (parse-body (:body response))]
-        (is (= (:status response) 200))
-        (eq
-          (:data body)
-          [])))))
+      (with-redefs [http-client/get
+                    (fn [^String url _]
+                      (cond
+                        (.endsWith
+                          url "/status/abc123")
+                        {:status 200
+                         :body {:tunnus "abc123",
+                                :voimassa_loppupvm  (str
+                                                      (.plusMonths
+                                                        (LocalDate/now) 1)
+                                                      "T00:00:00.000Z"),
+                                :vastattu false}}))]
+        (let [response
+              (test-utils/with-authenticated-oid
+                store
+                oppija-oid
+                app
+                (mock/request
+                  :get
+                  (format "%s/%s/kyselylinkit" url oppija-oid)))
+              body (parse-body (:body response))]
+          (is (= (:status response) 200))
+          (eq
+            (:data body)
+            []))))))
