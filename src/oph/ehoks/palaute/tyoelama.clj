@@ -103,7 +103,7 @@
   [{:keys [jakso] :as ctx} tila]
   {:pre [(some? tila)]}
   (let [heratepvm (:loppu jakso)
-        alkupvm   (next-niputus-date heratepvm)]
+        alkupvm   (greatest heratepvm (date/now))]
     (assoc (palaute/build! ctx tila)
            :kyselytyyppi              "tyopaikkajakson_suorittaneet"
            :jakson-yksiloiva-tunniste (:yksiloiva-tunniste jakso)
