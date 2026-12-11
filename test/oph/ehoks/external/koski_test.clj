@@ -123,48 +123,34 @@
             (k/get-opiskeluoikeus! "1.246.562.15.12345678910"))))))
 
 (deftest test-get-oppija-opiskeluoikeudet
-  (testing "Get opiskeluoikeudet for oppija"
-    (client/set-post!
-      (fn [^String url options]
-        (cond
-          (.endsWith
-            url "/koski/api/sure/oids")
-          (let [oids (json/parse-string (:body options))]
-            {:status 200
-             :body (map
-                     (fn [oid]
-                       {:henkilö {:oid oid}
-                        :opiskeluoikeudet
-                        [{:oid "1.2.246.562.15.55003456345"
-                          :oppilaitos
-                          {:oid "1.2.246.562.10.12944436166"}}
-                         {:oid "1.2.246.562.15.55003456345"
-                          :oppilaitos
-                          {:oid "1.2.246.562.10.12944436166"}}]})
-                     oids)}))))
-
-    (is (= (k/get-oppija-opiskeluoikeudet "1.2.246.562.24.51659804532")
-           [{:oid "1.2.246.562.15.55003456345"
-             :oppilaitos
-             {:oid "1.2.246.562.10.12944436166"}}
-            {:oid "1.2.246.562.15.55003456345"
-             :oppilaitos
-             {:oid "1.2.246.562.10.12944436166"}}]))
-    (client/reset-functions!)))
+  (testing "Returns all opiskeluoikeudet from the master oppija response"
+    (let [oppija-oid "1.2.246.562.24.51659804532"
+          master-oid "1.2.246.562.24.51659804531"
+          opiskeluoikeudet
+          [{:oid "1.2.246.562.15.55003456345"
+            :oppilaitos {:oid "1.2.246.562.10.12944436166"}}
+           {:oid "1.2.246.562.15.55003456346"
+            :oppilaitos {:oid "1.2.246.562.10.12944436166"}}]]
+      (client/with-mock-responses
+        [(fn [^String url _]
+           (is (.endsWith url (str "/koski/api/ehoks/oppija/" oppija-oid)))
+           {:status 200
+            :body {:henkilö {:oid master-oid}
+                   :opiskeluoikeudet opiskeluoikeudet}})]
+        (is (= opiskeluoikeudet
+               (k/get-oppija-opiskeluoikeudet oppija-oid)))))))
 
 (deftest test-failing-get-oppija-opiskeluoikeudet
   (testing "Failing call for opiskeluoikeudet for oppija"
-    (client/set-post!
-      (fn [^String url _]
-        (cond
-          (.endsWith
-            url "/koski/api/sure/oids")
-          (throw (new UnknownHostException "ei löydy")))))
-    (is (thrown-with-msg?
-          ExceptionInfo
-          #"Error while contacting Koski:"
-          (k/get-oppija-opiskeluoikeudet "1.2.246.562.24.51659804532")))
-    (client/reset-functions!)))
+    (let [oppija-oid "1.2.246.562.24.51659804539"]
+      (client/with-mock-responses
+        [(fn [^String url _]
+           (is (.endsWith url (str "/koski/api/ehoks/oppija/" oppija-oid)))
+           (throw (new UnknownHostException "ei löydy")))]
+        (is (thrown-with-msg?
+              ExceptionInfo
+              #"Error while contacting Koski:"
+              (k/get-oppija-opiskeluoikeudet oppija-oid)))))))
 
 (deftest test-virhekoodi
   (testing "Can parse Koski-specific virhekoodi."

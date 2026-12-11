@@ -150,6 +150,29 @@
       (is (= (:status response) 200))
       (is (= body {})))))
 
+(deftest get-opiskeluoikeudet
+  (testing "GET returns all of the oppija's opiskeluoikeudet"
+    (let [oppija-oid "1.2.246.562.24.12312312319"
+          opiskeluoikeudet [{:oid "1.2.246.562.15.10000000009"}
+                            {:oid "1.2.246.562.15.20000000008"}
+                            {:oid "1.2.246.562.15.30000000007"}]
+          store (atom {})
+          app (common-api/create-app
+                handler/app-routes (test-session-store store))
+          response
+          (with-redefs [koski/get-oppija-opiskeluoikeudet
+                        (constantly opiskeluoikeudet)]
+            (test-utils/with-authenticated-oid
+              store
+              oppija-oid
+              app
+              (mock/request
+                :get
+                (format "%s/%s/opiskeluoikeudet" url oppija-oid))))
+          body (parse-body (:body response))]
+      (is (= (:status response) 200))
+      (is (= opiskeluoikeudet (:data body))))))
+
 (deftest kyselylinkit
   (testing "GET kyselylinkit"
     (let [oppija-oid (:oppija-oid hoks-data)
