@@ -1,6 +1,5 @@
 (ns oph.ehoks.external.koski-test
-  (:require [cheshire.core :as json]
-            [clojure.test :refer [deftest is testing]]
+  (:require [clojure.test :refer [deftest is testing]]
             [oph.ehoks.external.http-client :as client]
             [oph.ehoks.external.koski :as k])
   (:import (clojure.lang ExceptionInfo)
