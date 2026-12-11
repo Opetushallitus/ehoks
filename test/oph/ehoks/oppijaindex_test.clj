@@ -334,15 +334,15 @@
          (cond
            (> (.indexOf url "oppijanumerorekisteri-service") -1)
            onr-data
-           (.endsWith url "/koski/api/sure/oids")
+           (.endsWith url "/koski/api/ehoks/oppija/1.2.246.562.24.11111111110")
            {:status 200
-            :body [{:henkilö {:oid "1.2.246.562.24.11111111110"}
-                    :opiskeluoikeudet
-                    [(assoc
-                       oo-test/opiskeluoikeus-data
-                       :alkamispäivä "2023-07-03"
-                       :arvioituPäättymispäivä "2025-12-01"
-                       :oid "1.2.246.562.15.10000000009")]}]}))]
+            :body {:henkilö {:oid "1.2.246.562.24.11111111110"}
+                   :opiskeluoikeudet
+                   [(assoc
+                      oo-test/opiskeluoikeus-data
+                      :alkamispäivä "2023-07-03"
+                      :arvioituPäättymispäivä "2025-12-01"
+                      :oid "1.2.246.562.15.10000000009")]}}))]
       (sut/add-oppija! "1.2.246.562.24.11111111110")
       (sut/add-opiskeluoikeus!
         "1.2.246.562.15.10000000009" "1.2.246.562.24.11111111110")
@@ -370,13 +370,13 @@
          (cond
            (> (.indexOf url "oppijanumerorekisteri-service") -1)
            onr-data
-           (.endsWith url "/koski/api/sure/oids")
+           (.endsWith url "/koski/api/ehoks/oppija/1.2.246.562.24.11111111110")
            {:status 200
-            :body [{:henkilö {:oid "1.2.246.562.24.11111111110"}
-                    :opiskeluoikeudet
-                    [(assoc
-                       oo-test/opiskeluoikeus-data
-                       :oid "1.2.246.562.15.10000000009")]}]}))]
+            :body {:henkilö {:oid "1.2.246.562.24.11111111110"}
+                   :opiskeluoikeudet
+                   [(assoc
+                      oo-test/opiskeluoikeus-data
+                      :oid "1.2.246.562.15.10000000009")]}}))]
       (sut/add-oppija! "1.2.246.562.24.11111111110")
       (sut/add-opiskeluoikeus!
         "1.2.246.562.15.10000000009" "1.2.246.562.24.11111111110")
@@ -397,14 +397,16 @@
     ; testataan että jos ei ole alkamispäivää korvataan aina uudella
     (test-utils/with-ticket-auth
       ["1.2.246.562.10.22222222220"
-       (fn [_ ___ __]
-         {:status 200
-          :body [{:henkilö {:oid "1.2.246.562.24.11111111110"}
-                  :opiskeluoikeudet
-                  [(assoc
-                     oo-test/opiskeluoikeus-data
-                     :alkamispäivä "2023-07-01"
-                     :oid "1.2.246.562.15.10000000009")]}]})]
+       (fn [_ ^String url __]
+         (when (.endsWith
+                 url "/koski/api/ehoks/oppija/1.2.246.562.24.11111111110")
+           {:status 200
+            :body {:henkilö {:oid "1.2.246.562.24.11111111110"}
+                   :opiskeluoikeudet
+                   [(assoc
+                      oo-test/opiskeluoikeus-data
+                      :alkamispäivä "2023-07-01"
+                      :oid "1.2.246.562.15.10000000009")]}}))]
       (t/is (sut/opiskeluoikeus-information-outdated?!
               "1.2.246.562.15.10000000009"))
       (sut/add-opiskeluoikeus!
@@ -423,15 +425,17 @@
     ; testataan että muuten pidetään indeksissä jo oleva
     (test-utils/with-ticket-auth
       ["1.2.246.562.10.22222222220"
-       (fn [_ ___ __]
-         {:status 200
-          :body [{:henkilö {:oid "1.2.246.562.24.11111111110"}
-                  :opiskeluoikeudet
-                  [(assoc
-                     oo-test/opiskeluoikeus-data
-                     :alkamispäivä "2023-07-01"
-                     :arvioituPäättymispäivä "2025-10-01"
-                     :oid "1.2.246.562.15.10000000009")]}]})]
+       (fn [_ ^String url __]
+         (when (.endsWith
+                 url "/koski/api/ehoks/oppija/1.2.246.562.24.11111111110")
+           {:status 200
+            :body {:henkilö {:oid "1.2.246.562.24.11111111110"}
+                   :opiskeluoikeudet
+                   [(assoc
+                      oo-test/opiskeluoikeus-data
+                      :alkamispäivä "2023-07-01"
+                      :arvioituPäättymispäivä "2025-10-01"
+                      :oid "1.2.246.562.15.10000000009")]}}))]
       (t/is (not (sut/opiskeluoikeus-information-outdated?!
                    "1.2.246.562.15.10000000009")))
       (sut/add-opiskeluoikeus!
@@ -466,12 +470,12 @@
                    :etunimet "Tero"
                    :kutsumanimi "Tero"
                    :sukunimi "Testinen"}}
-           (.endsWith url "/koski/api/sure/oids")
+           (.endsWith url "/koski/api/ehoks/oppija/1.2.246.562.24.11111111110")
            {:status 200
-            :body [{:henkilö {:oid "1.2.246.562.24.11111111110"}
-                    :opiskeluoikeudet
-                    [{:oid "1.2.246.562.15.10000000009"
-                      :oppilaitos {:oid "1.2.246.562.10.222222222223"}}]}]}))]
+            :body {:henkilö {:oid "1.2.246.562.24.11111111110"}
+                   :opiskeluoikeudet
+                   [{:oid "1.2.246.562.15.10000000009"
+                     :oppilaitos {:oid "1.2.246.562.10.222222222223"}}]}}))]
       (sut/update-oppija! "1.2.246.562.24.11111111110")
       (sut/update-opiskeluoikeus-without-error-forwarding!
         "1.2.246.562.15.10000000009" "1.2.246.562.24.11111111110")
@@ -495,13 +499,13 @@
          (cond
            (> (.indexOf url "oppijanumerorekisteri-service") -1)
            onr-data
-           (.endsWith url "/koski/api/sure/oids")
+           (.endsWith url "/koski/api/ehoks/oppija/1.2.246.562.24.11111111110")
            {:status 200
-            :body [{:henkilö {:oid "1.2.246.562.24.11111111110"}
-                    :opiskeluoikeudet
-                    [(assoc
-                       oo-test/opiskeluoikeus-data
-                       :oid "1.2.246.562.15.10000000009")]}]}))]
+            :body {:henkilö {:oid "1.2.246.562.24.11111111110"}
+                   :opiskeluoikeudet
+                   [(assoc
+                      oo-test/opiskeluoikeus-data
+                      :oid "1.2.246.562.15.10000000009")]}}))]
       (sut/add-oppija! "1.2.246.562.24.11111111110")
       (sut/add-opiskeluoikeus!
         "1.2.246.562.15.10000000009" "1.2.246.562.24.11111111110"))
@@ -580,21 +584,21 @@
          (cond
            (> (.indexOf url "oppijanumerorekisteri-service") -1)
            onr-data
-           (.endsWith url "/koski/api/sure/oids")
+           (.endsWith url "/koski/api/ehoks/oppija/1.2.246.562.24.11111111110")
            {:status 200
-            :body [{:henkilö {:oid "1.2.246.562.24.11111111110"}
-                    :opiskeluoikeudet
-                    [(assoc
-                       oo-test/opiskeluoikeus-data
-                       :oid "1.2.246.562.15.50000000005"
-                       :sisältyyOpiskeluoikeuteen
-                       {:oppilaitos {:oppilaitosnumero
-                                     {:koodiarvo "10076"}
-                                     :nimi
-                                     {:fi "Testi-yliopisto"
-                                      :sv "Testi-universitetet"
-                                      :en "Testi University"}}
-                        :oid "1.2.246.562.15.99999123"})]}]}))]
+            :body {:henkilö {:oid "1.2.246.562.24.11111111110"}
+                   :opiskeluoikeudet
+                   [(assoc
+                      oo-test/opiskeluoikeus-data
+                      :oid "1.2.246.562.15.50000000005"
+                      :sisältyyOpiskeluoikeuteen
+                      {:oppilaitos {:oppilaitosnumero
+                                    {:koodiarvo "10076"}
+                                    :nimi
+                                    {:fi "Testi-yliopisto"
+                                     :sv "Testi-universitetet"
+                                     :en "Testi University"}}
+                       :oid "1.2.246.562.15.99999123"})]}}))]
       (t/is
         (thrown-with-msg?
           ExceptionInfo
@@ -652,13 +656,13 @@
            (> (.indexOf url (str "oppijanumerorekisteri-service/henkilo/"
                                  "1.2.246.562.24.11111111110")) -1)
            onr-data
-           (.endsWith url "/koski/api/sure/oids")
+           (.endsWith url "/koski/api/ehoks/oppija/1.2.246.562.24.11111111110")
            {:status 200
-            :body [{:henkilö {:oid "1.2.246.562.24.11111111110"}
-                    :opiskeluoikeudet
-                    [(assoc
-                       oo-test/opiskeluoikeus-data
-                       :oid "1.2.246.562.15.10000000009")]}]}))]
+            :body {:henkilö {:oid "1.2.246.562.24.11111111110"}
+                   :opiskeluoikeudet
+                   [(assoc
+                      oo-test/opiskeluoikeus-data
+                      :oid "1.2.246.562.15.10000000009")]}}))]
       (sut/add-oppija! "1.2.246.562.24.11111111110")
       (sut/add-opiskeluoikeus!
         "1.2.246.562.15.10000000009" "1.2.246.562.24.11111111110")
@@ -727,28 +731,19 @@
            (> (.indexOf url (str "oppijanumerorekisteri-service/henkilo/"
                                  "1.2.246.562.24.11111111123")) -1)
            onr-data-master
-           (.endsWith url "/koski/api/sure/oids")
+           (some #(.endsWith url (str "/koski/api/ehoks/oppija/" %))
+                 ["1.2.246.562.24.11111111123"
+                  "1.2.246.562.24.30738063716"
+                  "1.2.246.562.24.20043052079"
+                  "1.2.246.562.24.46525423540"])
            {:status 200
-            :body [{:henkilö {:oid "1.2.246.562.24.11111111123"}
-                    :opiskeluoikeudet
-                    [(assoc
-                       oo-test/opiskeluoikeus-data
-                       :oid "1.2.246.562.15.40000000006")]}
-                   {:henkilö {:oid "1.2.246.562.24.30738063716"}
-                    :opiskeluoikeudet
-                    [(assoc
-                       oo-test/opiskeluoikeus-data
-                       :oid "1.2.246.562.15.10000000009")]}
-                   {:henkilö {:oid "1.2.246.562.24.20043052079"}
-                    :opiskeluoikeudet
-                    [(assoc
-                       oo-test/opiskeluoikeus-data
-                       :oid "1.2.246.562.15.20000000008")]}
-                   {:henkilö {:oid "1.2.246.562.24.46525423540"}
-                    :opiskeluoikeudet
-                    [(assoc
-                       oo-test/opiskeluoikeus-data
-                       :oid "1.2.246.562.15.30000000007")]}]}))]
+            :body {:henkilö {:oid "1.2.246.562.24.11111111123"}
+                   :opiskeluoikeudet
+                   (mapv #(assoc oo-test/opiskeluoikeus-data :oid %)
+                         ["1.2.246.562.15.40000000006"
+                          "1.2.246.562.15.10000000009"
+                          "1.2.246.562.15.20000000008"
+                          "1.2.246.562.15.30000000007"])}}))]
       (sut/add-oppija! "1.2.246.562.24.30738063716")
       (sut/add-oppija! "1.2.246.562.24.20043052079")
       (sut/add-oppija! "1.2.246.562.24.11111111123")

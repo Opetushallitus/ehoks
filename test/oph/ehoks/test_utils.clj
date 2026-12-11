@@ -205,52 +205,54 @@
 (defn with-service-ticket
   ([app request oppilaitos-oid]
     (client/set-post!
-      (fn [^String url options]
+      (fn [^String url _]
         (cond
           (.endsWith url "/v1/tickets")
           {:status 201
            :headers {"location" "http://test.ticket/1234"}}
           (= url "http://test.ticket/1234")
           {:status 200
-           :body "ST-1234-testi"}
-          (.endsWith
-            url "/koski/api/sure/oids")
-          (let [oppija-oids (set (cheshire/parse-string (:body options)))]
-            {:status 200
-             :body (concat
-                     (when (contains? oppija-oids "1.2.246.562.24.12312312322")
-                       [{:henkilö {:oid "1.2.246.562.24.12312312322"}
-                         :opiskeluoikeudet
-                         [(opiskeluoikeus-10000000009 oppilaitos-oid)]}])
-                     (when (contains? oppija-oids "1.2.246.562.24.12312312319")
-                       [{:henkilö {:oid "1.2.246.562.24.12312312319"}
-                         :opiskeluoikeudet
-                         [(opiskeluoikeus-10000000009 oppilaitos-oid)
-                          (opiskeluoikeus-60000000004 oppilaitos-oid)
-                          (opiskeluoikeus-60000000012 oppilaitos-oid)
-                          {:oid "1.2.246.562.15.20000000008"
-                           :oppilaitos {:oid (or oppilaitos-oid
-                                                 "1.2.246.562.10.47861388602")}
-                           :tyyppi {:koodiarvo "ammatillinenkoulutus"}}
-                          (opiskeluoikeus-10000000017 oppilaitos-oid)
-                          {:oid "1.2.246.562.15.30000000007"
-                           :oppilaitos {:oid (or oppilaitos-oid
-                                                 "1.2.246.562.10.12944436166")}
-                           :suoritukset
-                           [{:tyyppi {:koodiarvo "tuvaperusopetus"}}]
-                           :tyyppi {:koodiarvo "tuva"}}]}])
-                     (when (contains? oppija-oids "1.2.246.562.24.44000000008")
-                       [{:henkilö {:oid "1.2.246.562.24.44000000008"}
-                         :opiskeluoikeudet
-                         [{:oid "1.2.246.562.15.76000000000"
-                           :oppilaitos {:oid "1.2.246.562.10.12000000005"
-                                        :nimi {:fi "TestiFi"
-                                               :sv "TestiSv"
-                                               :en "TestiEn"}}
-                           :alkamispäivä "2020-03-12"}]}]))}))))
+           :body "ST-1234-testi"})))
     (client/set-get!
       (fn [^String url _]
-        (cond (.endsWith url "/serviceValidate")
+        (cond (.endsWith
+                url "/koski/api/ehoks/oppija/1.2.246.562.24.12312312322")
+              {:status 200
+               :body {:henkilö {:oid "1.2.246.562.24.12312312322"}
+                      :opiskeluoikeudet
+                      [(opiskeluoikeus-10000000009 oppilaitos-oid)]}}
+              (.endsWith
+                url "/koski/api/ehoks/oppija/1.2.246.562.24.12312312319")
+              {:status 200
+               :body {:henkilö {:oid "1.2.246.562.24.12312312319"}
+                      :opiskeluoikeudet
+                      [(opiskeluoikeus-10000000009 oppilaitos-oid)
+                       (opiskeluoikeus-60000000004 oppilaitos-oid)
+                       (opiskeluoikeus-60000000012 oppilaitos-oid)
+                       {:oid "1.2.246.562.15.20000000008"
+                        :oppilaitos {:oid (or oppilaitos-oid
+                                              "1.2.246.562.10.47861388602")}
+                        :tyyppi {:koodiarvo "ammatillinenkoulutus"}}
+                       (opiskeluoikeus-10000000017 oppilaitos-oid)
+                       {:oid "1.2.246.562.15.30000000007"
+                        :oppilaitos {:oid (or oppilaitos-oid
+                                              "1.2.246.562.10.12944436166")}
+                        :suoritukset [{:tyyppi {:koodiarvo "tuvaperusopetus"}}]
+                        :tyyppi {:koodiarvo "tuva"}}]}}
+              (.endsWith
+                url "/koski/api/ehoks/oppija/1.2.246.562.24.44000000008")
+              {:status 200
+               :body {:henkilö {:oid "1.2.246.562.24.44000000008"}
+                      :opiskeluoikeudet
+                      [{:oid "1.2.246.562.15.76000000000"
+                        :oppilaitos {:oid "1.2.246.562.10.12000000005"
+                                     :nimi {:fi "TestiFi"
+                                            :sv "TestiSv"
+                                            :en "TestiEn"}}
+                        :alkamispäivä "2020-03-12"}]}}
+              (.contains url "/koski/api/ehoks/oppija/")
+              (throw (ex-info "Oppija not found in Koski" {:status 404}))
+              (.endsWith url "/serviceValidate")
               {:status 200
                :body
                (format
@@ -271,22 +273,26 @@
                       "</cas:authenticationSuccess></cas:serviceResponse>")
                  (or oppilaitos-oid "1.2.246.562.10.12944436166"))}
               (.endsWith
-                url "/koski/api/opiskeluoikeus/1.2.246.562.15.10000000009")
+                url
+                "/koski/api/ehoks/opiskeluoikeus/1.2.246.562.15.10000000009")
               {:status 200
                :body (opiskeluoikeus-10000000009 oppilaitos-oid)}
               (.endsWith
-                url "/koski/api/opiskeluoikeus/1.2.246.562.15.10000000017")
+                url
+                "/koski/api/ehoks/opiskeluoikeus/1.2.246.562.15.10000000017")
               {:status 200
                :body (opiskeluoikeus-10000000017 oppilaitos-oid)}
               (.endsWith
-                url "/koski/api/opiskeluoikeus/1.2.246.562.15.20000000008")
+                url
+                "/koski/api/ehoks/opiskeluoikeus/1.2.246.562.15.20000000008")
               {:status 200
                :body {:oid "1.2.246.562.15.20000000008"
                       :oppilaitos {:oid (or oppilaitos-oid
                                             "1.2.246.562.10.47861388602")}
                       :tyyppi {:koodiarvo "ammatillinenkoulutus"}}}
               (.endsWith
-                url "/koski/api/opiskeluoikeus/1.2.246.562.15.30000000007")
+                url
+                "/koski/api/ehoks/opiskeluoikeus/1.2.246.562.15.30000000007")
               {:status 200
                :body {:oid "1.2.246.562.15.30000000007"
                       :oppilaitos {:oid (or oppilaitos-oid
@@ -295,7 +301,8 @@
                       [{:tyyppi {:koodiarvo "tuvaperusopetus"}}]
                       :tyyppi {:koodiarvo "tuva"}}}
               (.endsWith
-                url "/koski/api/opiskeluoikeus/1.2.246.562.15.40000000006")
+                url
+                "/koski/api/ehoks/opiskeluoikeus/1.2.246.562.15.40000000006")
               {:status 200
                :body {:oid "1.2.246.562.15.40000000006"
                       :tila {:opiskeluoikeusjaksot
@@ -311,7 +318,8 @@
                       [{:tyyppi {:koodiarvo "ammatillinentutkinto"}}]
                       :tyyppi {:koodiarvo "ammatillinenkoulutus"}}}
               (.endsWith
-                url "/koski/api/opiskeluoikeus/1.2.246.562.15.50000000005")
+                url
+                "/koski/api/ehoks/opiskeluoikeus/1.2.246.562.15.50000000005")
               {:status 200
                :body {:oid "1.2.246.562.15.50000000005"
                       :tila {:opiskeluoikeusjaksot
@@ -328,14 +336,17 @@
                       [{:tyyppi {:koodiarvo "ammatillinentutkinto"}}]
                       :tyyppi {:koodiarvo "ammatillinenkoulutus"}}}
               (.endsWith
-                url "/koski/api/opiskeluoikeus/1.2.246.562.15.60000000004")
+                url
+                "/koski/api/ehoks/opiskeluoikeus/1.2.246.562.15.60000000004")
               {:status 200
                :body (opiskeluoikeus-60000000004 oppilaitos-oid)}
               (.endsWith
-                url "/koski/api/opiskeluoikeus/1.2.246.562.15.70000000003")
+                url
+                "/koski/api/ehoks/opiskeluoikeus/1.2.246.562.15.70000000003")
               (throw (new ConnectException "Koski on unessa"))
               (.endsWith
-                url "/koski/api/opiskeluoikeus/1.2.246.562.15.60000000012")
+                url
+                "/koski/api/ehoks/opiskeluoikeus/1.2.246.562.15.60000000012")
               {:status 200
                :body (opiskeluoikeus-60000000012 oppilaitos-oid)}
               (.endsWith url "/kayttooikeus-service/kayttooikeus/kayttaja")

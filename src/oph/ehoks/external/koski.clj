@@ -51,23 +51,35 @@
   "Palauttaa annettujen oppijoiden kaikki opiskeluoikeudet"
   (utils/with-fifo-ttl-cache
     (fn [oppija-oids]
-      (try
-        (:body
-          (c/with-api-headers
-            {:method :post
-             :service (u/get-url "koski-url")
-             :url (u/get-url "koski.post-sure-oids")
-             :options {:body (json/write-str oppija-oids)
-                       :basic-auth [(:cas-username config)
-                                    (:cas-password config)]
-                       :content-type :json
-                       :as :json}}))
-        (catch ExceptionInfo e
-          (if (background-system-absent? (ex-data e))
-            (throw (ex-info
-                     (str "Error while contacting Koski: " (ex-message e))
-                     (merge (ex-data e) {:type ::koski-connection-error})))
-            (throw e)))))
+      (->> oppija-oids
+           (keep (fn [oppija-oid]
+                   (try
+                     (let [oppija
+                           (:body
+                             (c/with-api-headers
+                               {:method :get
+                                :service (u/get-url "koski-url")
+                                :url (u/get-url "koski.get-ehoks-oppija"
+                                                oppija-oid)
+                                :options
+                                {:basic-auth [(:cas-username config)
+                                              (:cas-password config)]
+                                 :as :json}}))]
+                       (when oppija
+                         (assoc oppija
+                                :opiskeluoikeudet
+                                (:opiskeluoikeudet oppija))))
+                     (catch ExceptionInfo e
+                       (cond
+                         (= status/not-found (:status (ex-data e))) nil
+                         (background-system-absent? (ex-data e))
+                         (throw (ex-info
+                                  (str "Error while contacting Koski: "
+                                       (ex-message e))
+                                  (merge (ex-data e)
+                                         {:type ::koski-connection-error})))
+                         :else (throw e))))))
+           vec))
     (or (:koski-oppija-cache-ttl-millis config) 5000)
     30
     {}))
@@ -75,9 +87,9 @@
 (defn get-oppija-opiskeluoikeudet
   "Palauttaa oppijan opiskeluoikeudet"
   [oppija-oid]
-  (some #(when (= (get-in % [:henkilö :oid]) oppija-oid)
-           (:opiskeluoikeudet %))
-        (get-oppijat-opiskeluoikeudet [oppija-oid])))
+  (some-> (get-oppijat-opiskeluoikeudet [oppija-oid])
+          first
+          :opiskeluoikeudet))
 
 (defn get-student-info
   "Palauttaa opiskelijan henkilötiedot ja opiskeluoikeudet, raskas kysely.
@@ -100,7 +112,7 @@
         (c/with-api-headers
           {:method :get
            :service (u/get-url "koski-url")
-           :url (u/get-url "koski.get-opiskeluoikeus" oid)
+           :url (u/get-url "koski.get-ehoks-opiskeluoikeus" oid)
            :options {:basic-auth [(:cas-username config) (:cas-password config)]
                      :as :json}})))
     (or (:koski-opiskeluoikeus-cache-ttl-millis config) 2000)
