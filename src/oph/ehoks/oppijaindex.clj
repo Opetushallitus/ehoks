@@ -178,17 +178,21 @@
                        :opiskeluoikeus-oid oo-oid
                        :oppija-oid oppija-oid}))))
 
+(defn ensure-not-linked!
+  "Hylkää toiseen opiskeluoikeuteen sisältyvän opiskeluoikeuden."
+  [{:keys [oid] :as opiskeluoikeus}]
+  (when (opiskeluoikeus/linked-to-another? opiskeluoikeus)
+    (throw (ex-info
+             (format "Opiskeluoikeus `%s` sisältyy toiseen opiskeluoikeuteen." oid)
+             {:type               ::invalid-opiskeluoikeus
+              :opiskeluoikeus-oid oid}))))
+
 (defn get-opiskeluoikeus-info
   "Get opiskeluoikeus info from Koski, check that it is for the given
   oppija, and convert to SQL-compatible format"
   [oid oppija-oid]
   (let [opiskeluoikeus (get-opiskeluoikeus-for-oppija! oid oppija-oid)]
-    (when (opiskeluoikeus/linked-to-another? opiskeluoikeus)
-      (throw (ex-info
-               (format "Opiskeluoikeus `%s` sisältyy toiseen opiskeluoikeuteen."
-                       oid)
-               {:type               ::invalid-opiskeluoikeus
-                :opiskeluoikeus-oid oid})))
+    (ensure-not-linked! opiskeluoikeus)
     (opiskeluoikeus-to-sql opiskeluoikeus oppija-oid)))
 
 (defn- log-opiskeluoikeus-insert-error!
