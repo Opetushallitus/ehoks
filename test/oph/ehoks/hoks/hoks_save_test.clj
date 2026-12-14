@@ -12,6 +12,7 @@
             [oph.ehoks.hoks.aiemmin-hankitut :as ah]
             [oph.ehoks.hoks.handler :as hoks-handler]
             [oph.ehoks.hoks.hankittavat :as ha]
+            [oph.ehoks.hoks.hoks-test-utils :as hoks-utils]
             [oph.ehoks.hoks.opiskeluvalmiuksia-tukevat :as ot]
             [oph.ehoks.hoks.schema :as hoks-schema]
             [oph.ehoks.opiskeluoikeus-test :as oo-test]
@@ -469,6 +470,61 @@
       (ha/save-hankittavat-koulutuksen-osat! (:id hoks) koulutuksen-osa-data)
       (eq (ha/get-hankittavat-koulutuksen-osat (:id hoks))
           koulutuksen-osa-data))))
+
+(def ^:private hankintakoulutus-hoks
+  {:opiskeluoikeus-oid "1.2.246.562.15.10000000009"
+   :oppija-oid "1.2.246.562.24.12312312319"
+   :ensikertainen-hyvaksyminen "2018-12-15"
+   :osaamisen-hankkimisen-tarve false})
+
+(defn- linked-opiskeluoikeus [oid]
+  (assoc (test-utils/opiskeluoikeus-10000000009 nil)
+         :oid oid
+         :sisältyyOpiskeluoikeuteen {:oid "1.2.246.562.15.60000000004"}))
+
+(def ^:private linked-opiskeluoikeus-error
+  {:error (format "Opiskeluoikeus `%s` sisältyy toiseen opiskeluoikeuteen."
+                  (:opiskeluoikeus-oid hankintakoulutus-hoks))})
+
+(deftest prevent-creating-hoks-for-linked-opiskeluoikeus
+  (let [{:keys [oppija-oid opiskeluoikeus-oid]} hankintakoulutus-hoks
+        opiskeluoikeus (linked-opiskeluoikeus opiskeluoikeus-oid)
+        app (hoks-utils/create-app nil)]
+    (db-ops/insert-one! :oppijat {:oid oppija-oid})
+    (db-ops/insert-one! :opiskeluoikeudet
+                        {:oid opiskeluoikeus-oid
+                         :oppija_oid oppija-oid
+                         :oppilaitos_oid (get-in opiskeluoikeus [:oppilaitos :oid])
+                         :alkamispaiva (java.sql.Date/valueOf "2010-01-01")})
+    (with-redefs [k/get-opiskeluoikeus! (constantly opiskeluoikeus)
+                  k/get-oppija-opiskeluoikeudet (constantly [opiskeluoikeus])]
+      (let [response (hoks-utils/mock-st-post app hoks-utils/base-url
+                                             hankintakoulutus-hoks)]
+        (is (= 400 (:status response)))
+        (is (= linked-opiskeluoikeus-error
+               (test-utils/parse-body (:body response))))
+        (is (empty? (db-hoks/select-hoksit-by-opiskeluoikeus-oid
+                      opiskeluoikeus-oid)))))))
+
+(deftest prevent-updating-hoks-for-linked-opiskeluoikeus
+  (let [app (hoks-utils/create-app nil)
+        created (hoks-utils/mock-st-post app hoks-utils/base-url
+                                        hankintakoulutus-hoks)
+        body (test-utils/parse-body (:body created))
+        uri (get-in body [:data :uri])
+        id (get-in body [:meta :id])
+        update-data {:id id :osaamisen-hankkimisen-tarve true}]
+    (is (= 200 (:status created)))
+    (with-redefs [k/get-opiskeluoikeus! linked-opiskeluoikeus]
+      (doseq [[method data] [[:patch update-data]
+                             [:put (merge hankintakoulutus-hoks update-data)]]]
+        (testing (name method)
+          (let [response (hoks-utils/mock-st-request app uri method data)]
+            (is (= 400 (:status response)))
+            (is (= linked-opiskeluoikeus-error
+                   (some-> (:body response) test-utils/parse-body)))
+            (is (false? (:osaamisen-hankkimisen-tarve
+                          (db-hoks/select-hoks-by-id id))))))))))
 
 (deftest get-hoks-test
   (testing "Save and get full HOKS"
