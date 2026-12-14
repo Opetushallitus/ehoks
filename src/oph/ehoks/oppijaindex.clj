@@ -179,12 +179,13 @@
                        :oppija-oid oppija-oid}))))
 
 (defn ensure-not-linked!
-  "Hylkää toiseen opiskeluoikeuteen sisältyvän opiskeluoikeuden."
+  "Reject an opiskeluoikeus linked to another."
   [{:keys [oid] :as opiskeluoikeus}]
   (when (opiskeluoikeus/linked-to-another? opiskeluoikeus)
     (throw (ex-info
-             (format "Opiskeluoikeus `%s` sisältyy toiseen opiskeluoikeuteen." oid)
-             {:type               ::invalid-opiskeluoikeus
+             (format "Opiskeluoikeus `%s` sisältyy toiseen opiskeluoikeuteen."
+                     oid)
+             {:type ::invalid-opiskeluoikeus
               :opiskeluoikeus-oid oid}))))
 
 (defn get-opiskeluoikeus-info

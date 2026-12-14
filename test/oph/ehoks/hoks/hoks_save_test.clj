@@ -494,12 +494,13 @@
     (db-ops/insert-one! :opiskeluoikeudet
                         {:oid opiskeluoikeus-oid
                          :oppija_oid oppija-oid
-                         :oppilaitos_oid (get-in opiskeluoikeus [:oppilaitos :oid])
+                         :oppilaitos_oid (get-in opiskeluoikeus
+                                                 [:oppilaitos :oid])
                          :alkamispaiva (java.sql.Date/valueOf "2010-01-01")})
     (with-redefs [k/get-opiskeluoikeus! (constantly opiskeluoikeus)
                   k/get-oppija-opiskeluoikeudet (constantly [opiskeluoikeus])]
       (let [response (hoks-utils/mock-st-post app hoks-utils/base-url
-                                             hankintakoulutus-hoks)]
+                                              hankintakoulutus-hoks)]
         (is (= 400 (:status response)))
         (is (= linked-opiskeluoikeus-error
                (test-utils/parse-body (:body response))))
@@ -509,7 +510,7 @@
 (deftest prevent-updating-hoks-for-linked-opiskeluoikeus
   (let [app (hoks-utils/create-app nil)
         created (hoks-utils/mock-st-post app hoks-utils/base-url
-                                        hankintakoulutus-hoks)
+                                         hankintakoulutus-hoks)
         body (test-utils/parse-body (:body created))
         uri (get-in body [:data :uri])
         id (get-in body [:meta :id])
