@@ -1,7 +1,8 @@
 (ns oph.ehoks.external.koski-test
   (:require [cheshire.core :as json]
+            [clojure.core.memoize :as memo]
             [clojure.test :refer [deftest is testing]]
-            [oph.ehoks.external.http-client :as client]
+            [clj-http.client :as client]
             [oph.ehoks.external.koski :as k])
   (:import (clojure.lang ExceptionInfo)
            (java.net ConnectException UnknownHostException)))
@@ -124,47 +125,43 @@
 
 (deftest test-get-oppija-opiskeluoikeudet
   (testing "Get opiskeluoikeudet for oppija"
-    (client/set-post!
-      (fn [^String url options]
-        (cond
-          (.endsWith
-            url "/koski/api/sure/oids")
-          (let [oids (json/parse-string (:body options))]
-            {:status 200
-             :body (map
-                     (fn [oid]
-                       {:henkilö {:oid oid}
-                        :opiskeluoikeudet
-                        [{:oid "1.2.246.562.15.55003456345"
-                          :oppilaitos
-                          {:oid "1.2.246.562.10.12944436166"}}
-                         {:oid "1.2.246.562.15.55003456345"
-                          :oppilaitos
-                          {:oid "1.2.246.562.10.12944436166"}}]})
-                     oids)}))))
+    (with-redefs [client/post
+                  (fn [^String url options]
+                    (cond
+                      (.endsWith
+                        url "/koski/api/sure/oids")
+                      (let [oids (json/parse-string (:body options))]
+                        {:status 200
+                         :body (map
+                                 (fn [oid]
+                                   {:henkilö {:oid oid}
+                                    :opiskeluoikeudet
+                                    [{:oid "1.2.246.562.15.55003456345"
+                                      :oppilaitos
+                                      {:oid "1.2.246.562.10.12944436166"}}
+                                     {:oid "1.2.246.562.15.55003456345"
+                                      :oppilaitos
+                                      {:oid "1.2.246.562.10.12944436166"}}]})
+                                 oids)})))]
 
-    (is (= (k/get-oppija-opiskeluoikeudet "1.2.246.562.24.51659804532")
-           [{:oid "1.2.246.562.15.55003456345"
-             :oppilaitos
-             {:oid "1.2.246.562.10.12944436166"}}
-            {:oid "1.2.246.562.15.55003456345"
-             :oppilaitos
-             {:oid "1.2.246.562.10.12944436166"}}]))
-    (client/reset-functions!)))
+      (is (= (k/get-oppija-opiskeluoikeudet "1.2.246.562.24.51659804532")
+             [{:oid "1.2.246.562.15.55003456345"
+               :oppilaitos
+               {:oid "1.2.246.562.10.12944436166"}}
+              {:oid "1.2.246.562.15.55003456345"
+               :oppilaitos
+               {:oid "1.2.246.562.10.12944436166"}}])))))
 
 (deftest test-failing-get-oppija-opiskeluoikeudet
   (testing "Failing call for opiskeluoikeudet for oppija"
-    (client/set-post!
-      (fn [^String url _]
-        (cond
-          (.endsWith
-            url "/koski/api/sure/oids")
-          (throw (new UnknownHostException "ei löydy")))))
-    (is (thrown-with-msg?
-          ExceptionInfo
-          #"Error while contacting Koski:"
-          (k/get-oppija-opiskeluoikeudet "1.2.246.562.24.51659804532")))
-    (client/reset-functions!)))
+    (memo/memo-clear! k/get-oppijat-opiskeluoikeudet)
+    (with-redefs [client/post
+                  (fn [_ _]
+                    (throw (new UnknownHostException "ei löydy")))]
+      (is (thrown-with-msg?
+            ExceptionInfo
+            #"Error while contacting Koski:"
+            (k/get-oppija-opiskeluoikeudet "1.2.246.562.24.51659804533"))))))
 
 (deftest test-virhekoodi
   (testing "Can parse Koski-specific virhekoodi."

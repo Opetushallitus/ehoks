@@ -1,6 +1,6 @@
 (ns oph.ehoks.oppija.oppija-external-test
   (:require [clojure.test :as t]
-            [oph.ehoks.external.http-client :as client]
+            [clj-http.client :as client]
             [oph.ehoks.test-utils :as test-utils]
             [oph.ehoks.oppija.handler :as handler]
             [oph.ehoks.common.api :as common-api]
@@ -44,20 +44,21 @@
 
 (t/deftest koodisto-response-handling-test
   (t/testing "Querying non-existing koodisto values returns not found"
-    (client/set-get!
-      (fn [^String url _]
-        (cond
-          (.endsWith
-            url "/rest/codeelement/latest/ammatillisenoppiaineet_VVTL")
-          {:status 500
-           :body "error.codeelement.not.found"})))
-    (let [response (mock-authenticated
-                     (mock/request
-                       :get
-                       (format "%s/%s/%s"
-                               base-url
-                               "koodisto"
-                               "ammatillisenoppiaineet_VVTL")))
-          body (test-utils/parse-body (:body response))]
-      (t/is (= 200 (:status response)))
-      (t/is (= "error.codeelement.not.found" (:data body))))))
+    (with-redefs [client/get
+                  (fn [^String url _]
+                    (cond
+                      (.endsWith
+                        url
+                        "/rest/codeelement/latest/ammatillisenoppiaineet_VVTL")
+                      {:status 500
+                       :body "error.codeelement.not.found"}))]
+      (let [response (mock-authenticated
+                       (mock/request
+                         :get
+                         (format "%s/%s/%s"
+                                 base-url
+                                 "koodisto"
+                                 "ammatillisenoppiaineet_VVTL")))
+            body (test-utils/parse-body (:body response))]
+        (t/is (= 200 (:status response)))
+        (t/is (= "error.codeelement.not.found" (:data body)))))))
