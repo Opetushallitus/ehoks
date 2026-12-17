@@ -207,6 +207,7 @@
 (defn post-hoks!
   "Käsittelee HOKS-luontipyynnön."
   [{:keys [request hoks opiskeluoikeus] :as ctx} check-privileges]
+  (oppijaindex/ensure-not-linked! opiskeluoikeus)
   (oppijaindex/add-hoks-dependents-in-index! hoks)
   (check-privileges hoks request)
   (hoks/check-for-create! hoks opiskeluoikeus)
@@ -224,7 +225,8 @@
                    (:hoks request))]
     (if (empty? old-hoks)
       (response/not-found {:error "HOKS not found with given HOKS ID"})
-      (do (hoks/check-for-update! old-hoks hoks opiskeluoikeus)
+      (do (oppijaindex/ensure-not-linked! opiskeluoikeus)
+          (hoks/check-for-update! old-hoks hoks opiskeluoikeus)
           (let [new-hoks (change-hoks-and-initiate-all-palautteet!
                            ctx db-handler)]
             (hoks/handle-oppija-oid-changes-in-indexes! new-hoks old-hoks)
