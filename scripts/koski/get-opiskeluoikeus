@@ -10,5 +10,5 @@ fi
 
 scripts/check-env-vars OPH_VIRKAILIJA_DOMAIN OPH_CAS_USERNAME OPH_CAS_PASSWORD
 
-curl -s -X GET "$OPH_VIRKAILIJA_DOMAIN"/koski/api/opiskeluoikeus/"$1" \
+curl -s -X GET "$OPH_VIRKAILIJA_DOMAIN"/koski/api/ehoks/opiskeluoikeus/"$1" \
      --user "$OPH_CAS_USERNAME":"$OPH_CAS_PASSWORD"
