@@ -5,26 +5,6 @@
   (:import (clojure.lang ExceptionInfo)
            (java.net ConnectException UnknownHostException)))
 
-(deftest test-filter-oppija
-  (testing "Filtering Oppija values"
-    (is (= (k/filter-oppija {}) {:henkilö {}}))
-    (is (= (k/filter-oppija
-             {:henkilö {:oid "1.2.246.562.24.44651722625"
-                        :hetu "250103-5360"
-                        :syntymäaika "1903-01-25"
-                        :etunimet "Aarto Maurits"
-                        :kutsumanimi "Aarto"
-                        :sukunimi "Väisänen-perftest"
-                        :turvakielto false}
-              :opiskeluoikeudet [{}]})
-           {:henkilö {:oid "1.2.246.562.24.44651722625"
-                      :hetu "250103-5360"
-                      :syntymäaika "1903-01-25"
-                      :etunimet "Aarto Maurits"
-                      :kutsumanimi "Aarto"
-                      :sukunimi "Väisänen-perftest"}
-            :opiskeluoikeudet [{}]}))))
-
 (defn mock-get-opiskeluoikeus-raw
   [oid]
   (case oid
@@ -138,6 +118,21 @@
                    :opiskeluoikeudet opiskeluoikeudet}})]
         (is (= opiskeluoikeudet
                (k/get-oppija-opiskeluoikeudet oppija-oid)))))))
+
+(deftest test-get-oppija-opiskeluoikeudet-without-rights
+  (testing "A missing oppija returns nil"
+    (client/with-mock-responses
+      [(fn [_ _]
+         (throw (ex-info "Oppija not found in Koski" {:status 404})))]
+      (is (nil? (k/get-oppija-opiskeluoikeudet "1.2.246.562.24.51659804541")))))
+  (testing "An oppija without vocational or TUVA rights returns an empty list"
+    (let [oppija-oid "1.2.246.562.24.51659804554"]
+      (client/with-mock-responses
+        [(fn [_ _]
+           {:status 200
+            :body {:henkilö {:oid oppija-oid}
+                   :opiskeluoikeudet []}})]
+        (is (= [] (k/get-oppija-opiskeluoikeudet oppija-oid)))))))
 
 (deftest test-failing-get-oppija-opiskeluoikeudet
   (testing "Failing call for opiskeluoikeudet for oppija"

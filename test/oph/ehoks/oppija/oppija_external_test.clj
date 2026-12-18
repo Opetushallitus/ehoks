@@ -4,13 +4,13 @@
             [oph.ehoks.test-utils :as test-utils]
             [oph.ehoks.oppija.handler :as handler]
             [oph.ehoks.common.api :as common-api]
-            [oph.ehoks.external.koski :as koski]
             [ring.mock.request :as mock]
             [oph.ehoks.session-store :refer [test-session-store]])
   (:import (java.net ConnectException)))
 
 (def base-url "/ehoks-oppija-backend/api/v1/oppija/external")
 (def base-url-2 "/ehoks-oppija-backend/api/v1/external")
+(def ^:private oppija-oid "1.2.246.562.24.12312312319")
 
 (defn- mock-authenticated [request]
   (let [store (atom {})
@@ -18,29 +18,34 @@
               handler/app-routes (test-session-store store))]
     (test-utils/with-authenticated-oid
       store
-      "1.2.246.562.24.12312312319"
+      oppija-oid
       app
       request)))
 
 (t/deftest koski-oppija-test
-  (t/testing "koski/oppija endpoint normal response"
-    (with-redefs [koski/get-student-info
-                  (fn [_] {:foo 3 :henkilö {:etunimet "Kaarlo" :bar 0}})]
-      (let [resp (mock-authenticated
-                   (mock/request :get (str base-url-2 "/koski/oppija")))
-            body (test-utils/parse-body (:body resp))]
-        (t/is (= 200 (:status resp)))
-        (t/is (= {:etunimet "Kaarlo"} (get-in body [:data :henkilö]))))))
-  (t/testing "koski/oppija endpoint with connection errors"
-    (with-redefs [client/get
-                  (fn [_ __]
-                    (throw (new ConnectException "Ei toimi")))]
-      (let [resp (mock-authenticated
-                   (mock/request :get (str base-url-2 "/koski/oppija")))
-            body (test-utils/parse-body (:body resp))]
-        (t/is (= 500 (:status resp)))
-        (t/is (re-find #"failure in call to a linked system"
-                       (:error body)))))))
+  (let [request (mock/request :get (str base-url-2 "/koski/oppija"))]
+    (t/testing "Returns the eHOKS learner response"
+      (let [oppija {:henkilö {:oid oppija-oid} :opiskeluoikeudet []}]
+        (client/with-mock-responses
+          [(fn [^String url _]
+             (t/is (.endsWith url (str "/koski/api/ehoks/oppija/" oppija-oid)))
+             {:status 200 :body oppija})]
+          (let [resp (mock-authenticated request)
+                body (test-utils/parse-body (:body resp))]
+            (t/is (= 200 (:status resp)))
+            (t/is (= oppija (:data body)))))))
+    (t/testing "Returns 404 for a learner missing from Koski"
+      (client/with-mock-responses
+        [(fn [_ _] (throw (ex-info "Oppija not found" {:status 404})))]
+        (t/is (= 404 (:status (mock-authenticated request))))))
+    (t/testing "Reports a Koski connection error"
+      (client/with-mock-responses
+        [(fn [_ _] (throw (ConnectException. "Ei toimi")))]
+        (let [resp (mock-authenticated request)
+              body (test-utils/parse-body (:body resp))]
+          (t/is (= 500 (:status resp)))
+          (t/is (re-find #"failure in call to a linked system"
+                         (:error body))))))))
 
 (t/deftest koodisto-response-handling-test
   (t/testing "Querying non-existing koodisto values returns not found"
