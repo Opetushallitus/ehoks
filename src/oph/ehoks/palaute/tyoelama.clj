@@ -233,14 +233,13 @@
 (defn build-jaksotunnus-request-body
   "Luo dataobjektin TEP-jaksotunnuksen luomisrequestille."
   [{:keys [opiskeluoikeus existing-palaute jakso request-id
-           suoritus koulutustoimija toimipiste] :as ctx}]
+           suoritus koulutustoimija toimipiste niputuspvm] :as ctx}]
   (let [tjk (:tyopaikalla-jarjestettava-koulutus jakso)
         t-nimi (:tyopaikan-nimi tjk)
         heratepvm (:heratepvm existing-palaute)
-        today (date/now)
-        alkupvm (greatest heratepvm today)
+        alkupvm (greatest heratepvm (date/now))
         loppupvm (palaute/vastaamisajan-loppupvm heratepvm alkupvm)
-        e-k-l-p (date/is-after? today loppupvm)]
+        e-k-l-p (date/is-after? niputuspvm loppupvm)]
     {:koulutustoimija_oid       koulutustoimija
      :tyonantaja                (:tyopaikan-y-tunnus tjk)
      :tyopaikka                 t-nimi
