@@ -67,11 +67,11 @@
 
 (deftest test-get-opiskeluoikeus!
   (client/with-mock-responses [mock-http-client-get]
-    (testing "Throws when no connection could be made."
-      (is (thrown-with-msg?
-            ExceptionInfo
-            #"Error while contacting Koski:"
-            (k/get-opiskeluoikeus! "1.2.246.562.15.34567890126")))))
+                              (testing "Throws when no connection could be made."
+                                (is (thrown-with-msg?
+                                      ExceptionInfo
+                                      #"Error while contacting Koski:"
+                                      (k/get-opiskeluoikeus! "1.2.246.562.15.34567890126")))))
   (with-redefs [k/get-opiskeluoikeus-info-raw mock-get-opiskeluoikeus-raw]
     (testing "The function returns opiskeluoikeus when found"
       (is (some? (k/get-opiskeluoikeus! "1.246.562.15.12345678911"))))
