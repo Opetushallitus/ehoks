@@ -1,6 +1,7 @@
 (ns oph.ehoks.oppija.oppija-external-test
   (:require [clojure.test :as t]
             [clj-http.client :as client]
+            [oph.ehoks.external.http-client :refer [with-mock-responses]]
             [oph.ehoks.test-utils :as test-utils]
             [oph.ehoks.oppija.handler :as handler]
             [oph.ehoks.common.api :as common-api]
@@ -26,7 +27,7 @@
   (let [request (mock/request :get (str base-url-2 "/koski/oppija"))]
     (t/testing "Returns the eHOKS learner response"
       (let [oppija {:henkilö {:oid oppija-oid} :opiskeluoikeudet []}]
-        (client/with-mock-responses
+        (with-mock-responses
           [(fn [^String url _]
              (t/is (.endsWith url (str "/koski/api/ehoks/oppija/" oppija-oid)))
              {:status 200 :body oppija})]
@@ -35,11 +36,11 @@
             (t/is (= 200 (:status resp)))
             (t/is (= oppija (:data body)))))))
     (t/testing "Returns 404 for a learner missing from Koski"
-      (client/with-mock-responses
+      (with-mock-responses
         [(fn [_ _] (throw (ex-info "Oppija not found" {:status 404})))]
         (t/is (= 404 (:status (mock-authenticated request))))))
     (t/testing "Reports a Koski connection error"
-      (client/with-mock-responses
+      (with-mock-responses
         [(fn [_ _] (throw (ConnectException. "Ei toimi")))]
         (let [resp (mock-authenticated request)
               body (test-utils/parse-body (:body resp))]
