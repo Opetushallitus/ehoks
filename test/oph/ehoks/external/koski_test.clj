@@ -66,7 +66,8 @@
   (throw (new ConnectException "Connection timed out")))
 
 (deftest test-get-opiskeluoikeus!
-  (client/with-mock-responses [mock-http-client-get]
+  (client/with-mock-responses
+    [mock-http-client-get]
     (testing "Throws when no connection could be made."
       (is (thrown-with-msg?
             ExceptionInfo
