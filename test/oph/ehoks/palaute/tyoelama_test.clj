@@ -3,7 +3,7 @@
             [clojure.data]
             [clojure.test :refer [are deftest is testing use-fixtures]]
             [clojure.tools.logging.test :refer [logged? with-log]]
-            [medley.core :refer [find-first remove-vals]]
+            [medley.core :refer [find-first greatest remove-vals]]
             [oph.ehoks.db :as db]
             [oph.ehoks.db.db-operations.db-helpers :as db-helpers]
             [oph.ehoks.db.db-operations.hoks :as db-hoks]
@@ -81,14 +81,14 @@
     :tyopaikan_normalisoitu_nimi "ohjaus_oy"
     :toimipiste_oid "1.2.246.562.10.12345678903"
     :tutkinto "123456"
-    :alkupvm "2024-01-01"
+    :alkupvm "2024-06-30"
     :koulutustoimija "1.2.246.562.10.346830761110"
     :jakso_alkupvm "2023-12-01"
     :ohjaaja_email "olli.ohjaaja@esimerkki.com"
     :oppija_oid "1.2.246.562.24.12312312319"
     :rahoituskausi "2023-2024"
     :tutkintonimike "(\"12345\" \"23456\")"
-    :viimeinen_vastauspvm "2024-01-30"}
+    :viimeinen_vastauspvm "2024-02-02"}
    {:osa_aikaisuus 100
     :ohjaaja_nimi "Olli Ohjaaja"
     :tutkinnonosa_nimi "Testiosa"
@@ -110,14 +110,14 @@
     :tyopaikan_normalisoitu_nimi "ohjaus_oy"
     :toimipiste_oid "1.2.246.562.10.12345678903"
     :tutkinto "123456"
-    :alkupvm "2024-02-01"
+    :alkupvm "2024-06-30"
     :koulutustoimija "1.2.246.562.10.346830761110"
     :jakso_alkupvm "2024-01-01"
     :ohjaaja_email "olli.ohjaaja@esimerkki.com"
     :oppija_oid "1.2.246.562.24.12312312319"
     :rahoituskausi "2023-2024"
     :tutkintonimike "(\"12345\" \"23456\")"
-    :viimeinen_vastauspvm "2024-03-01"}
+    :viimeinen_vastauspvm "2024-03-05"}
    {:osa_aikaisuus 80
     :ohjaaja_nimi "Matti Meikäläinen"
     :opiskeluoikeus_oid "1.2.246.562.15.10000000009"
@@ -139,14 +139,14 @@
     :tyopaikan_normalisoitu_nimi "ohjaus_oy"
     :toimipiste_oid "1.2.246.562.10.12345678903"
     :tutkinto "123456"
-    :alkupvm "2023-12-01"
+    :alkupvm "2024-06-30"
     :koulutustoimija "1.2.246.562.10.346830761110"
     :jakso_alkupvm "2023-11-01"
     :ohjaaja_email "matti.meikalainen@esimerkki.com"
     :oppija_oid "1.2.246.562.24.12312312319"
     :rahoituskausi "2023-2024"
     :tutkintonimike "(\"12345\" \"23456\")"
-    :viimeinen_vastauspvm "2023-12-30"}
+    :viimeinen_vastauspvm "2024-01-23"}
    {:osa_aikaisuus 60
     :ohjaaja_nimi "Matti Meikäläinen"
     :opiskeluoikeus_oid "1.2.246.562.15.10000000009"
@@ -168,14 +168,14 @@
     :tyopaikan_normalisoitu_nimi "ohjaus_oy"
     :toimipiste_oid "1.2.246.562.10.12345678903"
     :tutkinto "123456"
-    :alkupvm "2024-02-01"
+    :alkupvm "2024-06-30"
     :koulutustoimija "1.2.246.562.10.346830761110"
     :jakso_alkupvm "2024-01-01"
     :ohjaaja_email "matti.meikalainen@esimerkki.com"
     :oppija_oid "1.2.246.562.24.12312312319"
     :rahoituskausi "2023-2024"
     :tutkintonimike "(\"12345\" \"23456\")"
-    :viimeinen_vastauspvm "2024-03-01"}
+    :viimeinen_vastauspvm "2024-03-24"}
    {:osa_aikaisuus 80
     :ohjaaja_nimi "Olli Ohjaaja"
     :opiskeluoikeus_oid "1.2.246.562.15.10000000009"
@@ -198,14 +198,14 @@
     :tyopaikan_normalisoitu_nimi "ohjaus_oy"
     :toimipiste_oid "1.2.246.562.10.12345678903"
     :tutkinto "123456"
-    :alkupvm "2024-05-01"
+    :alkupvm "2024-06-30"
     :koulutustoimija "1.2.246.562.10.346830761110"
     :jakso_alkupvm "2024-04-01"
     :ohjaaja_email "olli.ohjaaja@esimerkki.com"
     :oppija_oid "1.2.246.562.24.12312312319"
     :rahoituskausi "2023-2024"
     :tutkintonimike "(\"12345\" \"23456\")"
-    :viimeinen_vastauspvm "2024-05-30"}])
+    :viimeinen_vastauspvm "2024-06-03"}])
 
 (def expected-ddb-niput
   [{:tyopaikka                   "Ohjaus Oy"
@@ -419,7 +419,7 @@
 (defn- build-expected-herate
   [jakso hoks]
   (let [heratepvm (:loppu jakso)
-        voimassa-alkupvm (tep/next-niputus-date heratepvm)]
+        voimassa-alkupvm (greatest heratepvm (date/now))]
     {:tila                           "odottaa_kasittelya"
      :kyselytyyppi                   "tyopaikkajakson_suorittaneet"
      :hoks-id                        (:id hoks)
@@ -538,6 +538,22 @@
             (is (logged? 'oph.ehoks.palaute.tyoelama
                          :info
                          #":jo-lahetetty"))))))))
+
+(deftest handling-context-starts-response-period-on-processing-date
+  (let [heratepvm (LocalDate/of 2023 12 15)
+        processing-date (LocalDate/of 2023 12 25)
+        palaute {:hoks-id (:id hoks-test/hoks-1)
+                 :heratepvm heratepvm}]
+    (with-redefs [date/now (constantly processing-date)
+                  handling/get-hoks-by-id! (constantly {})
+                  koski/get-existing-opiskeluoikeus!
+                  (constantly {:suoritukset []})
+                  palaute/koulutustoimija-oid! (constantly "toimija")
+                  palaute/toimipiste-oid! (constantly "toimipiste")
+                  palaute/hankintakoulutuksen-toteuttaja!
+                  (constantly "hk-toteuttaja")]
+      (is (= processing-date
+             (:vastaamisajan-alkupvm (handling/build-ctx! palaute)))))))
 
 (deftest test-initiate-all-uninitiated!
   (with-redefs [date/now (constantly (LocalDate/of 2023 10 18))

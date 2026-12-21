@@ -73,7 +73,6 @@
                       (first (get-in auth-response [:headers "Set-Cookie"])))
                     (mock/header "Caller-Id" "test"))))
             requests)]
-      (client/reset-functions!)
       responses)))
 
 (t/deftest cas-ticket-session-test

@@ -1,8 +1,17 @@
 (ns oph.ehoks.ehoks-app-test
   (:require [cheshire.core :as cheshire]
             [clojure.test :refer [deftest is testing]]
+            [oph.ehoks.common.api :as common-api]
             [oph.ehoks.ehoks-app :as ehoks-app]
             [ring.mock.request :as mock]))
+
+(deftest session-cookie-attributes
+  (let [app (common-api/create-app
+              (constantly {:status 200 :session {:user {:oid "test-user"}}}))
+        [cookie] (get-in (app (mock/request :get "https://localhost/"))
+                         [:headers "Set-Cookie"])]
+    (is (re-find #"; Secure(?:;|$)" cookie))
+    (is (re-find #"; SameSite=Lax(?:;|$)" cookie))))
 
 (defn- get-not-found [uri]
   (let [response (ehoks-app/all-app-routes

@@ -186,6 +186,8 @@
         (middleware/wrap-cache-control-no-cache)
         (session/wrap-session
           {:store (or session-store (mem/memory-store))
-           :cookie-attrs {:max-age (:session-max-age config (* 60 60 4))}})
+           :cookie-attrs {:max-age (:session-max-age config (* 60 60 4))
+                          :secure true
+                          :same-site :lax}})
         (wrap-access-logger)))
   ([app-routes] (create-app app-routes nil)))

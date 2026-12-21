@@ -36,7 +36,7 @@
                          [javax.servlet/javax.servlet-api "4.0.1"]
                          [metosin/compojure-api "2.0.0-alpha31"
                           :exclusions [medley com.google.code.findbugs/jsr305]]
-                         [com.google.guava/guava "33.7.1-jre"]
+                         [com.google.guava/guava "33.8.0-jre"]
                          [ring/ring-codec "1.2.0"]
                          [ring/ring-core "1.13.0"]
                          [ring/ring-jetty-adapter "1.15.4"
@@ -106,7 +106,7 @@
                           :exclusions [ring/ring-core
                                        org.clojure/java.classpath]]
                          [camel-snake-kebab "0.4.3"]
-                         [org.mozilla/rhino "1.7.12"]
+                         [org.mozilla/rhino "1.7.15.1"]
                          [clj-kondo "2026.01.19" :exclusions [org.ow2.asm/asm]]
                          [io.airlift/aircompressor "2.0.3"]
 
@@ -159,7 +159,8 @@
             "carve" ["with-profile" "+carve" "run" "-m" "carve.main"
                      "--paths" "src" "test"]}
   :cljfmt {:indents {#".*" [[:block 0]]}}
-  :profiles {:test {:resource-paths ["resources/test" "resources/test/src"]
+  :profiles {:test {:target-path "target/test"
+                    :resource-paths ["resources/test" "resources/test/src"]
                     :dependencies [[ring/ring-mock]
                                    [ring/ring-devel]
                                    [plumula/diff "0.1.1"]
