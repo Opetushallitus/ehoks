@@ -286,6 +286,40 @@
               :jakso_loppupvm     (:loppu test-jakso)
               :osa_aikaisuus      (:osa-aikaisuustieto test-jakso)})))))
 
+(deftest test-build-jaksotunnus-request-body
+  (testing (str "ei_kuulu_lahetettavien_perusjoukkoon is determined by "
+                "whether the next niputuspvm is after the end of the "
+                "response period, not by whether today is.")
+    (with-redefs [tep/calculate-and-log-kesto! (constantly 10)]
+      (are [heratepvm today expected-alkupvm expected-loppupvm expected-eklp]
+           (with-redefs [date/now (constantly today)]
+             (let [ctx {:existing-palaute {:heratepvm heratepvm}
+                        :jakso            test-jakso
+                        :niputuspvm       (tep/next-niputus-date today)}
+                   body (tep/build-jaksotunnus-request-body ctx)]
+               (= [expected-alkupvm expected-loppupvm expected-eklp]
+                  [(:vastaamisajan_alkupvm body)
+                   (:vastaamisajan_loppupvm body)
+                   (get-in body
+                           [:metatiedot
+                            :ei_kuulu_lahetettavien_perusjoukkoon])])))
+        ;; niputus (2024-06-01) is well before response period ends
+        (LocalDate/of 2024 5 1) (LocalDate/of 2024 5 10)
+        (LocalDate/of 2024 5 10) (LocalDate/of 2024 6 8) false
+        ;; today is before response period end (2024-06-29), but next
+        ;; niputus (2024-07-01) is after it
+        (LocalDate/of 2024 5 1) (LocalDate/of 2024 6 10)
+        (LocalDate/of 2024 6 10) (LocalDate/of 2024 6 29) true
+        ;; niputus on the last day of response period is still in time
+        (LocalDate/of 2024 5 3) (LocalDate/of 2024 6 10)
+        (LocalDate/of 2024 6 10) (LocalDate/of 2024 7 1) false
+        ;; heratepvm in the future: response period starts on heratepvm
+        (LocalDate/of 2024 6 20) (LocalDate/of 2024 6 10)
+        (LocalDate/of 2024 6 20) (LocalDate/of 2024 7 19) false
+        ;; processing happens long after heratepvm
+        (LocalDate/of 2024 5 1) (LocalDate/of 2024 7 15)
+        (LocalDate/of 2024 7 15) (LocalDate/of 2024 6 29) true))))
+
 (deftest test-initial-palaute-state-and-reason
   (testing "On HOKS creation or update"
     (with-redefs [date/now #(LocalDate/of 2023 7 1)]
