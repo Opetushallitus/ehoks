@@ -367,7 +367,8 @@ sh ./scripts/upload-hoks.sh resources/dev/demo-data/hoksit.json
 Demo-HOKSin opiskeluoikeus löytyy valmiiksi [Kosken
 testivastauksesta](resources/dev/dev-routes/koski_api_ehoks_oppija_1.2.246.562.24.44651722625.json).
 Jos haluat luoda HOKSin toiselle opiskeluoikeudelle, lisää testivastauksen
-`opiskeluoikeudet`-listaan opiskeluoikeus kelvollisella OID:lla ja päivitä
+`opiskeluoikeudet`-listaan opiskeluoikeus kelvollisella OID:lla
+`oph/ehoks/schema/oid.clj` (valid-oid?). ja päivitä
 lähetettävän HOKSin `opiskeluoikeus-oid` vastaamaan sitä.
 
 ## Skriptit
