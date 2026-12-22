@@ -3,7 +3,26 @@
             [clojure.java.io :as io]
             [oph.ehoks.mocked-routes.mock-gen :as mock-gen]
             [ring.util.http-response :as response]
-            [compojure.core :refer [GET routes]]))
+            [compojure.core :refer [GET routes]])
+  (:import (java.time LocalDate)
+           (java.time.format DateTimeParseException)))
+
+(def ^:private mitatointipaivat
+  {"1.2.246.562.15.57401181193" (LocalDate/parse "2026-01-15")
+   "1.2.246.562.15.13312692646" (LocalDate/parse "2026-01-20")})
+
+(defn- mitatoidyt-opiskeluoikeudet [{:strs [alku loppu]}]
+  (try
+    (let [alkupaiva (LocalDate/parse (str alku))
+          loppupaiva (or (some-> loppu str LocalDate/parse) (LocalDate/now))]
+      (mock-gen/json-response
+        (for [[oid ^LocalDate paiva] mitatointipaivat
+              :when (not (or (.isBefore paiva alkupaiva)
+                             (.isAfter paiva loppupaiva)))]
+          oid)))
+    (catch DateTimeParseException _
+      (response/bad-request
+        "Parametri alku on pakollinen. Päivämäärän muoto on YYYY-MM-DD."))))
 
 (defn- opiskeluoikeus-not-found []
   (assoc
@@ -25,15 +44,16 @@
     (GET "/koski/api/ehoks/oppija/:oid" []
       (response/not-found))
 
+    (GET "/koski/api/ehoks/mitatoidyt" request
+      (mitatoidyt-opiskeluoikeudet (:query-params request)))
+
     (GET "/koski/api/ehoks/opiskeluoikeus/1.2.246.562.15.76811932037" []
       (mock-gen/json-response-file
         "dev-routes/koski_api_opiskeluoikeus_1.2.246.562.15.76811932037.json"))
 
-    (GET "/koski/api/ehoks/opiskeluoikeus/1.2.246.562.15.57401181193" []
-      (opiskeluoikeus-not-found))
-
-    (GET "/koski/api/ehoks/opiskeluoikeus/1.2.246.562.15.13312692646" []
-      (opiskeluoikeus-not-found))
+    (GET "/koski/api/ehoks/opiskeluoikeus/:oid" [oid]
+      (when (contains? mitatointipaivat oid)
+        (opiskeluoikeus-not-found)))
 
     (GET "/koski/api/ehoks/opiskeluoikeus/:oid" [oid]
       (when-let [opiskeluoikeus
