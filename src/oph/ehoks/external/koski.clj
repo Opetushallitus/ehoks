@@ -41,56 +41,35 @@
       ;; Service did not respond to load balancer / proxy in time
       (= stat status/gateway-timeout))))
 
-(defn filter-oppija
-  "Poistaa ylimääräiset avaimet henkilö-alaobjektista."
-  [values]
-  (update values :henkilö select-keys
-          [:oid :hetu :syntymäaika :etunimet :kutsumanimi :sukunimi]))
-
-(def get-oppijat-opiskeluoikeudet
-  "Palauttaa annettujen oppijoiden kaikki opiskeluoikeudet"
-  (utils/with-fifo-ttl-cache
-    (fn [oppija-oids]
-      (try
-        (:body
-          (c/with-api-headers
-            {:method :post
-             :service (u/get-url "koski-url")
-             :url (u/get-url "koski.post-sure-oids")
-             :options {:body (json/write-str oppija-oids)
-                       :basic-auth [(:cas-username config)
-                                    (:cas-password config)]
-                       :content-type :json
-                       :as :json}}))
-        (catch ExceptionInfo e
-          (if (background-system-absent? (ex-data e))
-            (throw (ex-info
-                     (str "Error while contacting Koski: " (ex-message e))
-                     (merge (ex-data e) {:type ::koski-connection-error})))
-            (throw e)))))
-    (or (:koski-oppija-cache-ttl-millis config) 5000)
-    30
-    {}))
-
-(defn get-oppija-opiskeluoikeudet
-  "Palauttaa oppijan opiskeluoikeudet"
-  [oppija-oid]
-  (some #(when (= (get-in % [:henkilö :oid]) oppija-oid)
-           (:opiskeluoikeudet %))
-        (get-oppijat-opiskeluoikeudet [oppija-oid])))
-
-(defn get-student-info
-  "Palauttaa opiskelijan henkilötiedot ja opiskeluoikeudet, raskas kysely.
-   Suositeltavaa käyttää vain jos tarvitsee molemmat, muissa tilanteissa
-   muita rajapintoja."
+(defn get-oppija-info
+  "Palauttaa oppijan OID:n sekä ammatilliset ja TUVA-opiskeluoikeudet."
   [oid]
   (:body
     (c/with-api-headers
       {:method :get
        :service (u/get-url "koski-url")
-       :url (u/get-url "koski.get-oppija" oid)
+       :url (u/get-url "koski.get-ehoks-oppija" oid)
        :options {:basic-auth [(:cas-username config) (:cas-password config)]
                  :as :json}})))
+
+(def get-oppija-opiskeluoikeudet
+  "Palauttaa oppijan ammatilliset ja TUVA-opiskeluoikeudet."
+  (utils/with-fifo-ttl-cache
+    (fn [oppija-oid]
+      (try
+        (:opiskeluoikeudet (get-oppija-info oppija-oid))
+        (catch ExceptionInfo e
+          (let [data (ex-data e)]
+            (cond
+              (= status/not-found (:status data)) nil
+              (background-system-absent? data)
+              (throw (ex-info
+                       (str "Error while contacting Koski: " (ex-message e))
+                       (assoc data :type ::koski-connection-error)))
+              :else (throw e))))))
+    (or (:koski-oppija-cache-ttl-millis config) 5000)
+    30
+    {}))
 
 (def get-opiskeluoikeus-info-raw
   "Get opiskeluoikeus info"
@@ -100,12 +79,29 @@
         (c/with-api-headers
           {:method :get
            :service (u/get-url "koski-url")
-           :url (u/get-url "koski.get-opiskeluoikeus" oid)
+           :url (u/get-url "koski.get-ehoks-opiskeluoikeus" oid)
            :options {:basic-auth [(:cas-username config) (:cas-password config)]
                      :as :json}})))
     (or (:koski-opiskeluoikeus-cache-ttl-millis config) 2000)
     30
     {}))
+
+(defn get-mitatoidyt-opiskeluoikeudet
+  "Palauttaa annetulla aikavälillä mitätöityjen ammatillisten ja TUVA-
+   opiskeluoikeuksien OID:t. Päivämäärät annetaan muodossa YYYY-MM-DD."
+  ([alku]
+    (get-mitatoidyt-opiskeluoikeudet alku nil))
+  ([alku loppu]
+    (:body
+      (c/with-api-headers
+        {:method :get
+         :service (u/get-url "koski-url")
+         :url (u/get-url "koski.get-ehoks-mitatoidyt")
+         :options {:basic-auth [(:cas-username config)
+                                (:cas-password config)]
+                   :query-params (cond-> {"alku" alku}
+                                   loppu (assoc "loppu" loppu))
+                   :as :json}}))))
 
 (defn virhekoodi
   "Takes an ExceptionInfo object and tries to parse Koski-specific error code

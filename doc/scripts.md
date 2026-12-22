@@ -165,10 +165,10 @@ poistotoimenpiteen ennen se suoritetaan
 ## Koski
 
 ### Opiskeluoikeuden tietojen hakeminen
-Olettaen, että kehittäjällä Koski-lukuoikudet, voidaan
-`scripts/koski/get-opiskeluoikeus`-skriptin avulla hakea opiskeluoikeuden tiedot
-Koskesta. Esimerkiksi, jos halutaan selvittää minkä tyyppiisä suorituksia
-opiskeluoikeuteen kuuluu, voidaan skriptin ulostulo putkittaa `jq`-työkalulle:
+Skripti `scripts/koski/get-opiskeluoikeus` hakee ammatillisen tai
+TUVA-opiskeluoikeuden tiedot Kosken eHOKS-rajapinnasta. Rajapinta edellyttää
+globaaleja Koski-lukuoikeuksia. Skriptin ulostulosta voi listata suoritustyypit
+`jq`-työkalulla:
 ```bash
 scripts/koski/get-opiskeluoikeus 1.2.246.562.15.71095074820 | jq -r '.suoritukset[].tyyppi.koodiarvo'
 ```

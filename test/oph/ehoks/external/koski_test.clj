@@ -1,31 +1,9 @@
 (ns oph.ehoks.external.koski-test
-  (:require [cheshire.core :as json]
-            [clojure.core.memoize :as memo]
-            [clojure.test :refer [deftest is testing]]
-            [clj-http.client :as client]
+  (:require [clojure.test :refer [deftest is testing]]
+            [oph.ehoks.external.http-client :as client]
             [oph.ehoks.external.koski :as k])
   (:import (clojure.lang ExceptionInfo)
            (java.net ConnectException UnknownHostException)))
-
-(deftest test-filter-oppija
-  (testing "Filtering Oppija values"
-    (is (= (k/filter-oppija {}) {:henkilö {}}))
-    (is (= (k/filter-oppija
-             {:henkilö {:oid "1.2.246.562.24.44651722625"
-                        :hetu "250103-5360"
-                        :syntymäaika "1903-01-25"
-                        :etunimet "Aarto Maurits"
-                        :kutsumanimi "Aarto"
-                        :sukunimi "Väisänen-perftest"
-                        :turvakielto false}
-              :opiskeluoikeudet [{}]})
-           {:henkilö {:oid "1.2.246.562.24.44651722625"
-                      :hetu "250103-5360"
-                      :syntymäaika "1903-01-25"
-                      :etunimet "Aarto Maurits"
-                      :kutsumanimi "Aarto"
-                      :sukunimi "Väisänen-perftest"}
-            :opiskeluoikeudet [{}]}))))
 
 (defn mock-get-opiskeluoikeus-raw
   [oid]
@@ -88,7 +66,8 @@
   (throw (new ConnectException "Connection timed out")))
 
 (deftest test-get-opiskeluoikeus!
-  (with-redefs [client/get mock-http-client-get]
+  (client/with-mock-responses
+    [mock-http-client-get]
     (testing "Throws when no connection could be made."
       (is (thrown-with-msg?
             ExceptionInfo
@@ -124,44 +103,49 @@
             (k/get-opiskeluoikeus! "1.246.562.15.12345678910"))))))
 
 (deftest test-get-oppija-opiskeluoikeudet
-  (testing "Get opiskeluoikeudet for oppija"
-    (with-redefs [client/post
-                  (fn [^String url options]
-                    (cond
-                      (.endsWith
-                        url "/koski/api/sure/oids")
-                      (let [oids (json/parse-string (:body options))]
-                        {:status 200
-                         :body (map
-                                 (fn [oid]
-                                   {:henkilö {:oid oid}
-                                    :opiskeluoikeudet
-                                    [{:oid "1.2.246.562.15.55003456345"
-                                      :oppilaitos
-                                      {:oid "1.2.246.562.10.12944436166"}}
-                                     {:oid "1.2.246.562.15.55003456345"
-                                      :oppilaitos
-                                      {:oid "1.2.246.562.10.12944436166"}}]})
-                                 oids)})))]
+  (testing "Returns all opiskeluoikeudet from the master oppija response"
+    (let [oppija-oid "1.2.246.562.24.51659804532"
+          master-oid "1.2.246.562.24.51659804531"
+          opiskeluoikeudet
+          [{:oid "1.2.246.562.15.55003456345"
+            :oppilaitos {:oid "1.2.246.562.10.12944436166"}}
+           {:oid "1.2.246.562.15.55003456346"
+            :oppilaitos {:oid "1.2.246.562.10.12944436166"}}]]
+      (client/with-mock-responses
+        [(fn [^String url _]
+           (is (.endsWith url (str "/koski/api/ehoks/oppija/" oppija-oid)))
+           {:status 200
+            :body {:henkilö {:oid master-oid}
+                   :opiskeluoikeudet opiskeluoikeudet}})]
+        (is (= opiskeluoikeudet
+               (k/get-oppija-opiskeluoikeudet oppija-oid)))))))
 
-      (is (= (k/get-oppija-opiskeluoikeudet "1.2.246.562.24.51659804532")
-             [{:oid "1.2.246.562.15.55003456345"
-               :oppilaitos
-               {:oid "1.2.246.562.10.12944436166"}}
-              {:oid "1.2.246.562.15.55003456345"
-               :oppilaitos
-               {:oid "1.2.246.562.10.12944436166"}}])))))
+(deftest test-get-oppija-opiskeluoikeudet-without-rights
+  (testing "A missing oppija returns nil"
+    (client/with-mock-responses
+      [(fn [_ _]
+         (throw (ex-info "Oppija not found in Koski" {:status 404})))]
+      (is (nil? (k/get-oppija-opiskeluoikeudet "1.2.246.562.24.51659804541")))))
+  (testing "An oppija without vocational or TUVA rights returns an empty list"
+    (let [oppija-oid "1.2.246.562.24.51659804554"]
+      (client/with-mock-responses
+        [(fn [_ _]
+           {:status 200
+            :body {:henkilö {:oid oppija-oid}
+                   :opiskeluoikeudet []}})]
+        (is (= [] (k/get-oppija-opiskeluoikeudet oppija-oid)))))))
 
 (deftest test-failing-get-oppija-opiskeluoikeudet
   (testing "Failing call for opiskeluoikeudet for oppija"
-    (memo/memo-clear! k/get-oppijat-opiskeluoikeudet)
-    (with-redefs [client/post
-                  (fn [_ _]
-                    (throw (new UnknownHostException "ei löydy")))]
-      (is (thrown-with-msg?
-            ExceptionInfo
-            #"Error while contacting Koski:"
-            (k/get-oppija-opiskeluoikeudet "1.2.246.562.24.51659804533"))))))
+    (let [oppija-oid "1.2.246.562.24.51659804539"]
+      (client/with-mock-responses
+        [(fn [^String url _]
+           (is (.endsWith url (str "/koski/api/ehoks/oppija/" oppija-oid)))
+           (throw (new UnknownHostException "ei löydy")))]
+        (is (thrown-with-msg?
+              ExceptionInfo
+              #"Error while contacting Koski:"
+              (k/get-oppija-opiskeluoikeudet oppija-oid)))))))
 
 (deftest test-virhekoodi
   (testing "Can parse Koski-specific virhekoodi."
@@ -170,8 +154,8 @@
                "Something something..."
                {:body (str "[{\"key\":\"notFound.opiskeluoikeutta"
                            "EiLöydyTaiEiOikeuksia\",\"message\":"
-                           "\"Opiskeluoikeutta ei löydy annetulla oid:llä tai "
-                           "käyttäjällä ei ole siihen oikeuksia\"}]")}))
+                           "\"Opiskeluoikeutta ei löydy annetulla oid:llä "
+                           "tai käyttäjällä ei ole siihen oikeuksia\"}]")}))
            "notFound.opiskeluoikeuttaEiLöydyTaiEiOikeuksia")))
   (testing "`nil` is returned if virhekoodi cannot be parsed."
     (is (nil? (k/virhekoodi (ex-info "Something something..."

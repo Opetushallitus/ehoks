@@ -550,7 +550,8 @@
     (client/with-mock-responses
       [(fn [^String url _]
          (cond (.endsWith
-                 url "/koski/api/opiskeluoikeus/1.2.246.562.15.10000000009")
+                 url
+                 "/koski/api/ehoks/opiskeluoikeus/1.2.246.562.15.10000000009")
                {:status 200
                 :body {:oppilaitos {:oid "1.2.246.562.10.12944436166"}}}
                (.endsWith url "/serviceValidate")

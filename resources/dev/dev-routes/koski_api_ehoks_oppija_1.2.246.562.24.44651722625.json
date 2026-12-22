@@ -1,0 +1,394 @@
+{
+  "henkilö": {
+    "oid": "1.2.246.562.24.44651722625"
+  },
+  "opiskeluoikeudet": [
+    {
+      "oid": "1.2.246.562.15.76811932029",
+      "alkamispäivä": "2012-09-01",
+      "tyyppi": {
+        "koodiarvo": "ammatillinenkoulutus"
+      },
+      "oppilaitos": {
+        "oid": "1.2.246.562.10.12424158689",
+        "nimi": {
+          "fi": "Keudan ammattiopisto"
+        }
+      },
+      "koulutustoimija": {
+        "oid": "1.2.246.562.10.12424158689",
+        "nimi": {
+          "fi": "Keski-Uudenmaan koulutuskuntayhtymä",
+          "sv": "Keski-Uudenmaan koulutuskuntayhtymä",
+          "en": "Keski-Uudenmaan koulutuskuntayhtymä"
+        }
+      },
+      "tila": {
+        "opiskeluoikeusjaksot": [
+          {
+            "alku": "2012-09-01",
+            "tila": {
+              "koodiarvo": "lasna"
+            },
+            "opintojenRahoitus": {
+              "koodiarvo": "4"
+            }
+          }
+        ]
+      },
+      "suoritukset": [
+        {
+          "tyyppi": {
+            "koodiarvo": "ammatillinentutkinto"
+          },
+          "koulutusmoduuli": {
+            "tunniste": {
+              "koodiarvo": "361902",
+              "nimi": {
+                "fi": "Luonto- ja ympäristöalan perustutkinto",
+                "sv": "Grundexamen i natur och miljö",
+                "en": "Vocational qualification in Natural and Environmental Protection"
+              }
+            },
+            "perusteenDiaarinumero": "62/011/2014"
+          },
+          "suorituskieli": {
+            "koodiarvo": "FI"
+          },
+          "toimipiste": {
+            "oid": "1.2.246.562.10.32506551657"
+          },
+          "tutkintonimike": [
+            {
+              "koodiarvo": "10083",
+              "nimi": {
+                "fi": "Ympäristönhoitaja",
+                "sv": "Miljövårdare",
+                "en": "Environmental Operative"
+              }
+            }
+          ],
+          "osaamisala": [
+            {
+              "osaamisala": {
+                "koodiarvo": "1590",
+                "nimi": {
+                  "fi": "Ympäristöalan osaamisala",
+                  "sv": "Kompetensområdet för miljö"
+                }
+              },
+              "alku": "2012-09-01"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "oid": "1.2.246.562.15.60063016194",
+      "alkamispäivä": "2016-08-05",
+      "tyyppi": {
+        "koodiarvo": "ammatillinenkoulutus"
+      },
+      "tila": {
+        "opiskeluoikeusjaksot": [
+          {
+            "alku": "2016-08-05",
+            "tila": {
+              "koodiarvo": "lasna"
+            }
+          }
+        ]
+      },
+      "suoritukset": [
+        {
+          "tyyppi": {
+            "koodiarvo": "ammatillinentutkinto"
+          },
+          "koulutusmoduuli": {
+            "tunniste": {
+              "koodiarvo": "351407",
+              "nimi": {
+                "fi": "Sähkö- ja automaatioalan perustutkinto",
+                "sv": "Grundexamen inom el- och automationsbranschen",
+                "en": "Vocational qualification in Electrical Engineering and Automation Technology"
+              }
+            },
+            "perusteenDiaarinumero": "77/011/2014"
+          }
+        }
+      ]
+    },
+    {
+      "oid": "1.2.246.562.15.76811932025",
+      "alkamispäivä": "2012-09-01",
+      "arvioituPäättymispäivä": "2015-05-31",
+      "päättymispäivä": "2016-05-31",
+      "tyyppi": {
+        "koodiarvo": "ammatillinenkoulutus"
+      },
+      "oppilaitos": {
+        "oid": "1.2.246.562.10.57057574493",
+        "nimi": {
+          "fi": "Ammattiopisto Livia",
+          "sv": "Ammattiopisto Livia",
+          "en": "The College of Fisheries and Environment"
+        }
+      },
+      "koulutustoimija": {
+        "oid": "1.2.246.562.10.616156607610",
+        "nimi": {
+          "fi": "Peimarin koulutuskuntayhtymä"
+        }
+      },
+      "tila": {
+        "opiskeluoikeusjaksot": [
+          {
+            "alku": "2012-09-01",
+            "tila": {
+              "koodiarvo": "lasna"
+            },
+            "opintojenRahoitus": {
+              "koodiarvo": "4"
+            }
+          },
+          {
+            "alku": "2016-05-31",
+            "tila": {
+              "koodiarvo": "valmistunut"
+            },
+            "opintojenRahoitus": {
+              "koodiarvo": "4"
+            }
+          }
+        ]
+      },
+      "suoritukset": [
+        {
+          "tyyppi": {
+            "koodiarvo": "ammatillinentutkinto"
+          },
+          "koulutusmoduuli": {
+            "tunniste": {
+              "koodiarvo": "361902",
+              "nimi": {
+                "fi": "Luonto- ja ympäristöalan perustutkinto",
+                "sv": "Grundexamen i natur och miljö",
+                "en": "Nat., Environm. Protection, VQ"
+              }
+            },
+            "perusteenDiaarinumero": "62/011/2014"
+          },
+          "suorituskieli": {
+            "koodiarvo": "FI"
+          },
+          "toimipiste": {
+            "oid": "1.2.246.562.10.57057574493"
+          },
+          "vahvistus": {
+            "päivä": "2016-05-30"
+          },
+          "tutkintonimike": [
+            {
+              "koodiarvo": "10083",
+              "nimi": {
+                "fi": "Ympäristönhoitaja",
+                "sv": "Miljövårdare"
+              }
+            }
+          ],
+          "osaamisala": [
+            {
+              "osaamisala": {
+                "koodiarvo": "1590",
+                "nimi": {
+                  "fi": "Ympäristöalan osaamisala",
+                  "sv": "Kompetensområdet för miljö"
+                }
+              },
+              "alku": "2012-09-01",
+              "loppu": "2016-05-31"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "oid": "1.2.246.562.15.76811932011",
+      "alkamispäivä": "2012-09-01",
+      "arvioituPäättymispäivä": "2015-05-31",
+      "päättymispäivä": "2016-05-31",
+      "tyyppi": {
+        "koodiarvo": "ammatillinenkoulutus"
+      },
+      "oppilaitos": {
+        "oid": "1.2.246.562.10.57057574493",
+        "nimi": {
+          "fi": "Ammattiopisto Livia",
+          "sv": "Ammattiopisto Livia",
+          "en": "The College of Fisheries and Environment"
+        }
+      },
+      "koulutustoimija": {
+        "oid": "1.2.246.562.10.616156607610",
+        "nimi": {
+          "fi": "Peimarin koulutuskuntayhtymä",
+          "sv": "Peimars utbildningssamkommun",
+          "en": "Peimari Joint Municipal Authority for Education"
+        }
+      },
+      "tila": {
+        "opiskeluoikeusjaksot": [
+          {
+            "alku": "2012-09-01",
+            "tila": {
+              "koodiarvo": "lasna"
+            },
+            "opintojenRahoitus": {
+              "koodiarvo": "4"
+            }
+          },
+          {
+            "alku": "2016-05-31",
+            "tila": {
+              "koodiarvo": "valmistunut"
+            },
+            "opintojenRahoitus": {
+              "koodiarvo": "4"
+            }
+          }
+        ]
+      },
+      "suoritukset": [
+        {
+          "tyyppi": {
+            "koodiarvo": "ammatillinentutkinto"
+          },
+          "koulutusmoduuli": {
+            "tunniste": {
+              "koodiarvo": "361902",
+              "nimi": {
+                "fi": "Luonto- ja ympäristöalan perustutkinto",
+                "sv": "Grundexamen i natur och miljö",
+                "en": "Nat., Environm. Protection, VQ"
+              }
+            },
+            "perusteenDiaarinumero": "62/011/2014"
+          },
+          "suorituskieli": {
+            "koodiarvo": "FI"
+          },
+          "toimipiste": {
+            "oid": "1.2.246.562.10.57057574493"
+          },
+          "vahvistus": {
+            "päivä": "2016-05-30"
+          },
+          "tutkintonimike": [
+            {
+              "koodiarvo": "10083",
+              "nimi": {
+                "fi": "Ympäristönhoitaja",
+                "sv": "Miljövårdare",
+                "en": "Environmental Operative"
+              }
+            }
+          ],
+          "osaamisala": [
+            {
+              "osaamisala": {
+                "koodiarvo": "1590",
+                "nimi": {
+                  "fi": "Ympäristöalan osaamisala",
+                  "sv": "Kompetensområdet för miljö",
+                  "en": "Environmental Protection"
+                }
+              },
+              "alku": "2012-09-01",
+              "loppu": "2016-05-31"
+            }
+          ]
+        }
+      ],
+      "sisältyyOpiskeluoikeuteen": {
+        "oid": "1.2.246.562.15.76811932029",
+        "oppilaitos": {
+          "oid": "1.2.246.562.10.12424158689"
+        }
+      }
+    },
+    {
+      "oid": "1.2.246.562.15.76811942036",
+      "alkamispäivä": "2023-08-01",
+      "arvioituPäättymispäivä": "2024-05-31",
+      "päättymispäivä": "2024-05-31",
+      "tyyppi": {
+        "koodiarvo": "tuva"
+      },
+      "oppilaitos": {
+        "oid": "1.2.246.562.10.12424158689",
+        "nimi": {
+          "fi": "Keudan ammattiopisto",
+          "sv": "Keuda yrkesinstitut",
+          "en": "Keuda Vocational College"
+        }
+      },
+      "koulutustoimija": {
+        "oid": "1.2.246.562.10.12424158689",
+        "nimi": {
+          "fi": "Keski-Uudenmaan koulutuskuntayhtymä",
+          "sv": "Keski-Uudenmaan koulutuskuntayhtymä",
+          "en": "Keski-Uudenmaan koulutuskuntayhtymä"
+        }
+      },
+      "tila": {
+        "opiskeluoikeusjaksot": [
+          {
+            "alku": "2023-08-01",
+            "tila": {
+              "koodiarvo": "lasna"
+            },
+            "opintojenRahoitus": {
+              "koodiarvo": "4"
+            }
+          },
+          {
+            "alku": "2024-05-31",
+            "tila": {
+              "koodiarvo": "valmistunut"
+            },
+            "opintojenRahoitus": {
+              "koodiarvo": "4"
+            }
+          }
+        ]
+      },
+      "suoritukset": [
+        {
+          "koulutusmoduuli": {
+            "tunniste": {
+              "koodiarvo": "999908",
+              "nimi": {
+                "fi": "Tutkintokoulutukseen valmentava koulutus",
+                "sv": "Utbildning som handleder för examensutbildning",
+                "en": "Preparatory education for an upper secondary qualification"
+              }
+            },
+            "perusteenDiaarinumero": "OPH-1488-2021"
+          },
+          "suorituskieli": {
+            "koodiarvo": "FI"
+          },
+          "toimipiste": {
+            "oid": "1.2.246.562.10.32506551657"
+          },
+          "vahvistus": {
+            "päivä": "2024-05-31"
+          },
+          "tyyppi": {
+            "koodiarvo": "tuvakoulutuksensuoritus"
+          }
+        }
+      ]
+    }
+  ]
+}
