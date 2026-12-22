@@ -53,6 +53,6 @@
         (utils/with-timeout
           (:service-timeout-ms config)
           (rest/with-not-found-handling
-            (koski/get-student-info (get-in request [:session :user :oid])))
+            (koski/get-oppija-info (get-in request [:session :user :oid])))
           (response/internal-server-error
             {:error "Service timeout exceeded"}))))))

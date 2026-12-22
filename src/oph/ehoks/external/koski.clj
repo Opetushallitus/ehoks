@@ -41,7 +41,7 @@
       ;; Service did not respond to load balancer / proxy in time
       (= stat status/gateway-timeout))))
 
-(defn get-student-info
+(defn get-oppija-info
   "Palauttaa oppijan OID:n sekä ammatilliset ja TUVA-opiskeluoikeudet."
   [oid]
   (:body
@@ -52,35 +52,24 @@
        :options {:basic-auth [(:cas-username config) (:cas-password config)]
                  :as :json}})))
 
-(def get-oppijat-opiskeluoikeudet
-  "Palauttaa annettujen oppijoiden ammatilliset ja TUVA-opiskeluoikeudet."
+(def get-oppija-opiskeluoikeudet
+  "Palauttaa oppijan ammatilliset ja TUVA-opiskeluoikeudet."
   (utils/with-fifo-ttl-cache
-    (fn [oppija-oids]
-      (->> oppija-oids
-           (keep (fn [oppija-oid]
-                   (try
-                     (get-student-info oppija-oid)
-                     (catch ExceptionInfo e
-                       (cond
-                         (= status/not-found (:status (ex-data e))) nil
-                         (background-system-absent? (ex-data e))
-                         (throw (ex-info
-                                  (str "Error while contacting Koski: "
-                                       (ex-message e))
-                                  (merge (ex-data e)
-                                         {:type ::koski-connection-error})))
-                         :else (throw e))))))
-           vec))
+    (fn [oppija-oid]
+      (try
+        (:opiskeluoikeudet (get-oppija-info oppija-oid))
+        (catch ExceptionInfo e
+          (let [data (ex-data e)]
+            (cond
+              (= status/not-found (:status data)) nil
+              (background-system-absent? data)
+              (throw (ex-info
+                       (str "Error while contacting Koski: " (ex-message e))
+                       (assoc data :type ::koski-connection-error)))
+              :else (throw e))))))
     (or (:koski-oppija-cache-ttl-millis config) 5000)
     30
     {}))
-
-(defn get-oppija-opiskeluoikeudet
-  "Palauttaa oppijan opiskeluoikeudet"
-  [oppija-oid]
-  (some-> (get-oppijat-opiskeluoikeudet [oppija-oid])
-          first
-          :opiskeluoikeudet))
 
 (def get-opiskeluoikeus-info-raw
   "Get opiskeluoikeus info"
