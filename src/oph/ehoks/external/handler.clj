@@ -47,17 +47,12 @@
           (response/internal-server-error {:error "Service timeout exceeded"})))
 
       (c-api/GET "/koski/oppija" [:as request]
-        :summary (str "Hakee oppijan tietoja Koski-palvelusta. "
-                      "Vastauksen schema: "
-                      "https://koski.opintopolku.fi/koski/dokumentaatio/"
-                      "koski-oppija-schema.html?entity=henkil%C3%B6tiedotjaoid"
-                      "#henkil%C3%B6tiedotjaoid")
+        :summary (str "Hakee oppijan OID:n sekä ammatilliset ja "
+                      "TUVA-opiskeluoikeudet Koski-palvelusta.")
         :return (rest/response s/Any)
         (utils/with-timeout
           (:service-timeout-ms config)
-          (-> (get-in request [:session :user :oid])
-              (koski/get-student-info)
-              koski/filter-oppija
-              rest/ok)
+          (rest/with-not-found-handling
+            (koski/get-oppija-info (get-in request [:session :user :oid])))
           (response/internal-server-error
             {:error "Service timeout exceeded"}))))))
