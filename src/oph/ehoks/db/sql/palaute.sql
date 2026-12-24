@@ -47,11 +47,13 @@ order by hoks_id desc  -- newest HOKSes first so old ones cannot block
 limit 1000             -- process at most 1000 and then check new ones again
 
 -- :name get-unsent-palautteet! :? :*
--- :doc Fetch palautteet with kyselylinkki but without sent messages.
+-- :doc Fetch palautteet with kyselylinkki but without messages of given
+-- viestityyppi.  Palautteet already sent (by a message of another
+-- viestityyppi) are included.
 select * from palautteet p
 where kyselytyyppi in (:v*:kyselytyypit)
   and kyselylinkki is not null
-  and tila in ('kysely_muodostettu', 'vastaajatunnus_muodostettu')
+  and tila in ('kysely_muodostettu', 'vastaajatunnus_muodostettu', 'lahetetty')
   and not exists (
 	select 1 from palaute_viestit pv
 	where pv.palaute_id = p.id
